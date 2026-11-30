@@ -1,0 +1,411 @@
+import { useEffect, useMemo, useState } from 'react';
+import { MODELS, PARTS, PART_KEYS, RIVALS, QUARTER, HALF, PAINTS, PAINT_PRICE, stockParts } from './game/data.js';
+import { newGame, load, save, wipe, activeCar, carValue, repairCost, carET, refreshDay, nextDay, rivalCar, betOptions } from './game/store.js';
+import { buildSpec, MPH } from './game/physics.js';
+import { sideSpriteURL } from './game/sprites.js';
+import { Audio, Music, Sfx } from './game/audio.js';
+import Race from './components/Race.jsx';
+
+const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
+const rivalById = (id) => RIVALS.find((r) => r.id === id);
+
+function CarPic({ car, big }) {
+  return <img className={'carpic' + (big ? ' big' : '')} src={sideSpriteURL(car.model, car.color)} alt={MODELS[car.model].name} draggable={false} />;
+}
+
+function Stats({ car, units }) {
+  const spec = buildSpec(car);
+  const q = carET(car, QUARTER);
+  const k = units === 'kmh' ? 3.6 : MPH;
+  return (
+    <div className="stats">
+      <div><b>{Math.round(spec.hp)}</b><span>HP</span></div>
+      <div><b>{Math.round(spec.kg)}</b><span>KG</span></div>
+      <div><b>{q.et.toFixed(2)}</b><span>¼ MILE</span></div>
+      <div><b>{Math.round(q.trap * k)}</b><span>{units === 'kmh' ? 'KM/H' : 'MPH'} TRAP</span></div>
+    </div>
+  );
+}
+
+function Bar({ v, max = 1, col = 'var(--cyan)' }) {
+  return <div className="bar"><div style={{ width: `${Math.max(0, Math.min(1, v / max)) * 100}%`, background: col }} /></div>;
+}
+
+export default function App() {
+  const [g, setG] = useState(() => load());
+  const [screen, setScreen] = useState('title');
+  const [toast, setToast] = useState(null);
+  const [challenge, setChallenge] = useState(null); // { rival, stake, pinks, dist }
+  const [result, setResult] = useState(null);
+  const [partCat, setPartCat] = useState('engine');
+
+  // persist on every change
+  useEffect(() => { if (g) save(g); }, [g]);
+  useEffect(() => { Audio.setSettings({ sound: g?.sound ?? true, music: g?.music ?? true }); }, [g?.sound, g?.music]);
+  useEffect(() => {
+    if (screen === 'race') return;
+    if (screen === 'title') Music.play('title');
+    else if (screen === 'diner' || screen === 'challenge') Music.play('diner');
+    else if (screen !== 'result') Music.play('title');
+  }, [screen]);
+
+  const update = (fn) => setG((prev) => { const n = structuredClone(prev); fn(n); return n; });
+  const say = (text, bad) => { setToast({ text, bad, k: Math.random() }); bad ? Sfx.error() : null; };
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 2200); return () => clearTimeout(t); }, [toast]);
+  const go = (s) => { Sfx.click(); setScreen(s); window.scrollTo(0, 0); };
+
+  const car = g ? activeCar(g) : null;
+
+  // ── TITLE ───────────────────────────────────────────────
+  if (screen === 'title' || !g) {
+    const start = (fresh) => {
+      Audio.unlock();
+      Sfx.click();
+      if (fresh || !g) { wipe(); setG(newGame()); }
+      Music.play('title');
+      setScreen('hub');
+    };
+    return (
+      <div className="screen title-screen">
+        <div className="sun" />
+        <div className="grid-floor" />
+        <div className="logo">
+          <div className="logo-top">STREET</div>
+          <div className="logo-bot">MACHINE</div>
+          <div className="logo-tag">★ BUY · BUILD · RACE · 1985 ★</div>
+        </div>
+        <div className="title-menu">
+          {g && <button className="btn big" onClick={() => start(false)}>CONTINUE</button>}
+          <button className={'btn big' + (g ? ' alt' : '')} onClick={() => { if (g && !confirm('Start over? Your garage will be wiped.')) return; start(true); }}>NEW GAME</button>
+          <p className="hint blink">TAP TO START · SOUND ON</p>
+          <p className="fine">Tip: on iPhone, Share → Add to Home Screen to play full screen.</p>
+        </div>
+      </div>
+    );
+  }
+
+  // ── RACE ────────────────────────────────────────────────
+  if (screen === 'race' && challenge && car) {
+    const rc = rivalCar(challenge.rival);
+    return (
+      <Race car={car} rival={challenge.rival} rivalCar={rc} dist={challenge.dist} units={g.units} autoShift={g.autoShift}
+        onDone={(res) => {
+          const r = challenge.rival;
+          const out = { ...res, rival: r, stake: challenge.stake, pinks: challenge.pinks, dist: challenge.dist, cops: 0, wonCar: null, lostCar: null };
+          // cops roll up on ~1 in 9 street races
+          if (Math.random() < 0.11) out.cops = 250 + Math.floor(Math.random() * 6) * 100;
+          const wear = 0.015 + Math.random() * 0.02 + res.limiterTime * 0.02;
+          update((n) => {
+            const me = activeCar(n);
+            me.condition = Math.max(0.2, Math.round((me.condition - wear) * 100) / 100);
+            if (res.won) {
+              n.wins++; n.rep += r.tier;
+              if (!n.beaten.includes(r.id)) n.beaten.push(r.id);
+              if (out.pinks) {
+                const won = { ...rivalCar(r), id: 'c' + Date.now().toString(36), condition: 0.9 };
+                n.cars.push(won); out.wonCar = won;
+              } else n.money += out.stake;
+              if (r.boss) n.kingBeaten = true;
+              n.log.unshift(`Beat ${r.name} ${out.pinks ? 'for PINKS' : 'for ' + money(out.stake)}.`);
+            } else {
+              n.losses++; n.rep = Math.max(0, n.rep - 1);
+              if (out.pinks) {
+                out.lostCar = me;
+                n.cars = n.cars.filter((c) => c.id !== me.id);
+                n.active = n.cars[0]?.id || null;
+              } else n.money -= out.stake;
+              n.log.unshift(`Lost to ${r.name}${out.pinks ? ' — and the car with it.' : '.'}`);
+            }
+            if (out.cops) { n.money = Math.max(0, n.money - out.cops); n.log.unshift(`Busted by the cops. ${money(out.cops)} fine.`); }
+            n.log = n.log.slice(0, 12);
+            // the diner moves on after each race
+            n.diner = n.diner.filter((id) => id !== r.id);
+            if (n.diner.length < 2) refreshDay(n);
+          });
+          setResult(out);
+          setScreen('result');
+          setTimeout(() => { res.won ? Sfx.win() : Sfx.lose(); if (out.cops) setTimeout(Sfx.siren, 900); }, 50);
+        }} />
+    );
+  }
+
+  const header = (
+    <header className="topbar">
+      <button className="icon" onClick={() => { Sfx.back(); setScreen(screen === 'hub' ? 'title' : 'hub'); }}>{screen === 'hub' ? '⏻' : '◀'}</button>
+      <div className="cash">{money(g.money)}</div>
+      <div className="day">DAY {g.day}</div>
+      <button className="icon" onClick={() => go('settings')}>⚙</button>
+    </header>
+  );
+  const wrap = (title, body) => (
+    <div className="screen">
+      {header}
+      <h1 className="screen-title">{title}</h1>
+      <div className="content">{body}</div>
+      {toast && <div key={toast.k} className={'toast' + (toast.bad ? ' bad' : '')}>{toast.text}</div>}
+    </div>
+  );
+
+  // ── RESULT ──────────────────────────────────────────────
+  if (screen === 'result' && result) {
+    const k = g.units === 'kmh' ? 3.6 : MPH, u = g.units === 'kmh' ? 'KM/H' : 'MPH';
+    const r = result;
+    return wrap(r.won ? 'VICTORY!' : 'DEFEAT', <>
+      <div className={'result-banner ' + (r.won ? 'win' : 'lose')}>
+        {r.won ? (r.pinks ? 'PINK SLIPS!' : '+' + money(r.stake)) : (r.pinks ? 'CAR LOST' : '−' + money(r.stake))}
+      </div>
+      <table className="timeslip">
+        <thead><tr><th>TIME SLIP</th><th>YOU</th><th>THEM</th></tr></thead>
+        <tbody>
+          <tr><td>E.T.</td><td>{r.pET >= 99 ? 'DNF' : r.pET.toFixed(3)}</td><td>{r.oET >= 99 ? 'DNF' : r.oET.toFixed(3)}</td></tr>
+          <tr><td>TRAP {u}</td><td>{Math.round(r.pTrap * k)}</td><td>{Math.round(r.oTrap * k)}</td></tr>
+          <tr><td>MARGIN</td><td colSpan={2}>{Math.abs(r.pET - r.oET).toFixed(3)}s</td></tr>
+        </tbody>
+      </table>
+      {r.limiterTime > 0.6 && <p className="warn">You bounced off the rev limiter for {r.limiterTime.toFixed(1)}s. Shift earlier — the motor took a beating.</p>}
+      {r.wonCar && <div className="panel"><p>You won {r.rival.name}'s</p><CarPic car={r.wonCar} big /><p className="hl">{MODELS[r.wonCar.model].year} {MODELS[r.wonCar.model].name}</p></div>}
+      {r.lostCar && <div className="panel"><p>{r.rival.name} drives off in your</p><CarPic car={r.lostCar} /><p className="bad">{MODELS[r.lostCar.model].name}</p></div>}
+      {r.cops > 0 && <div className="panel cops"><div className="lightbar"><span /><span /></div><p>BUSTED! The cops broke up the race.</p><p className="bad">Fine: {money(r.cops)}</p></div>}
+      {r.won && r.rival.boss && <div className="panel crown"><p className="hl">👑 YOU ARE THE NEW MIDNIGHT KING 👑</p><p>The whole town knows your name. Keep racing — there's always another challenger.</p></div>}
+      <p className="quote">“{r.won ? 'Next time, pal. Next time.' : r.rival.lines[1]}”</p>
+      {!g.cars.length && g.money < 1000
+        ? <div className="panel"><p className="bad">No car and no cash. Game over, hotshot.</p><button className="btn" onClick={() => { wipe(); setG(newGame()); go('hub'); }}>START OVER</button></div>
+        : <button className="btn big" onClick={() => go(g.cars.length ? 'diner' : 'classifieds')}>{g.cars.length ? 'BACK TO THE DINER' : 'FIND A NEW RIDE'}</button>}
+    </>);
+  }
+
+  // ── SETTINGS ────────────────────────────────────────────
+  if (screen === 'settings') {
+    const tog = (k) => update((n) => { n[k] = !n[k]; });
+    return wrap('SETTINGS', <>
+      <div className="list">
+        <button className="row" onClick={() => tog('music')}><span>Music</span><b>{g.music ? 'ON' : 'OFF'}</b></button>
+        <button className="row" onClick={() => tog('sound')}><span>Sound FX</span><b>{g.sound ? 'ON' : 'OFF'}</b></button>
+        <button className="row" onClick={() => update((n) => { n.units = n.units === 'mph' ? 'kmh' : 'mph'; })}><span>Units</span><b>{g.units === 'mph' ? 'MPH' : 'KM/H'}</b></button>
+        <button className="row" onClick={() => tog('autoShift')}><span>Auto gearbox <small>(easier, a touch slower)</small></span><b>{g.autoShift ? 'ON' : 'OFF'}</b></button>
+      </div>
+      <div className="panel">
+        <p><b>How to race</b></p>
+        <p>Hold <b>GAS</b> on the line to rev. Launch too high and you'll light up the tyres. Tap <b>SHIFT</b> when the light flashes. Hit <b>N₂O</b> once you're rolling.</p>
+        <p>Keyboard: ↑/Space gas · → shift · N nitrous.</p>
+        <p>Record: {g.wins}W – {g.losses}L · Rep {g.rep}</p>
+      </div>
+      <button className="btn danger" onClick={() => { if (confirm('Wipe your save and start over?')) { wipe(); setG(newGame()); go('hub'); } }}>RESET SAVE</button>
+    </>);
+  }
+
+  // ── HUB ─────────────────────────────────────────────────
+  if (screen === 'hub') {
+    return wrap('MAIN STREET', <>
+      {car ? (
+        <div className="panel hero" onClick={() => go('garage')}>
+          <CarPic car={car} big />
+          <div className="hero-name">{MODELS[car.model].year} {MODELS[car.model].name}</div>
+          <div className="cond">Condition <Bar v={car.condition} col={car.condition > 0.6 ? 'var(--green)' : car.condition > 0.4 ? 'var(--yellow)' : 'var(--red)'} /></div>
+        </div>
+      ) : <div className="panel"><p className="bad">You've got no wheels. Check the classifieds.</p></div>}
+      <div className="menu-grid">
+        <button className="tile" onClick={() => go('garage')}><span className="ico">🔧</span>GARAGE</button>
+        <button className="tile" onClick={() => go('parts')}><span className="ico">⚡</span>RAD PARTS</button>
+        <button className="tile" onClick={() => go('classifieds')}><span className="ico">📰</span>CLASSIFIEDS</button>
+        <button className="tile hot" onClick={() => go('diner')}><span className="ico">🍔</span>NEON DINER</button>
+      </div>
+      <button className="btn alt" onClick={() => { Sfx.click(); update(nextDay); say('A new day dawns. Fresh ads, fresh faces.'); }}>🌙 SLEEP → NEXT DAY</button>
+      <div className="log">{g.log.slice(0, 5).map((l, i) => <p key={i}>{l}</p>)}</div>
+    </>);
+  }
+
+  // ── GARAGE ──────────────────────────────────────────────
+  if (screen === 'garage') {
+    return wrap('GARAGE', <>
+      {car && <>
+        <div className="panel">
+          <CarPic car={car} big />
+          <div className="hero-name">{MODELS[car.model].year} {MODELS[car.model].make} {MODELS[car.model].name}</div>
+          <Stats car={car} units={g.units} />
+          <div className="cond">Condition {Math.round(car.condition * 100)}% <Bar v={car.condition} col={car.condition > 0.6 ? 'var(--green)' : 'var(--yellow)'} /></div>
+          <div className="parts-list">{PART_KEYS.map((k) => <div key={k}><span>{PARTS[k].label}</span><b className={car.parts[k] ? 'hl' : ''}>{PARTS[k].tiers[car.parts[k] || 0].name}</b></div>)}</div>
+          <div className="row-btns">
+            <button className="btn" disabled={car.condition >= 1} onClick={() => {
+              const c = repairCost(car);
+              if (g.money < c) return say('Not enough cash for repairs.', true);
+              Sfx.buy(); update((n) => { n.money -= c; activeCar(n).condition = 1; }); say('Good as new!');
+            }}>REPAIR {car.condition < 1 ? money(repairCost(car)) : ''}</button>
+            <button className="btn alt" onClick={() => go('paint')}>PAINT</button>
+            <button className="btn danger" onClick={() => {
+              if (g.cars.length === 1 && !confirm('This is your only car. Sell it anyway?')) return;
+              const v = carValue(car);
+              Sfx.cash(); update((n) => { n.money += v; n.cars = n.cars.filter((c) => c.id !== car.id); n.active = n.cars[0]?.id || null; });
+              say(`Sold for ${money(v)}.`);
+            }}>SELL {money(carValue(car))}</button>
+          </div>
+        </div>
+      </>}
+      {g.cars.length > 1 && <h2 className="sub">YOUR STABLE</h2>}
+      <div className="list">
+        {g.cars.filter((c) => c.id !== g.active).map((c) => (
+          <button key={c.id} className="row car-row" onClick={() => { Sfx.click(); update((n) => { n.active = c.id; }); }}>
+            <CarPic car={c} />
+            <div><b>{MODELS[c.model].name}</b><small>{carET(c).et.toFixed(2)}s · {Math.round(c.condition * 100)}% · worth {money(carValue(c))}</small></div>
+            <span className="go">DRIVE</span>
+          </button>
+        ))}
+      </div>
+      {!car && <button className="btn big" onClick={() => go('classifieds')}>BUY A CAR</button>}
+    </>);
+  }
+
+  // ── PAINT ───────────────────────────────────────────────
+  if (screen === 'paint' && car) {
+    return wrap('PAINT SHOP', <>
+      <div className="panel"><CarPic car={car} big /><p>Fresh paint: {money(PAINT_PRICE)}</p></div>
+      <div className="swatches">
+        {PAINTS.map((p) => (
+          <button key={p.id} className={'swatch' + (car.color === p.id ? ' on' : '')} onClick={() => {
+            if (car.color === p.id) return;
+            if (g.money < PAINT_PRICE) return say('Can\'t afford the paint job.', true);
+            Sfx.buy(); update((n) => { n.money -= PAINT_PRICE; activeCar(n).color = p.id; }); say(`${p.name}. Rad.`);
+          }}>
+            <img src={sideSpriteURL(car.model, p.id)} alt="" /><span>{p.name}</span>
+          </button>
+        ))}
+      </div>
+      <button className="btn alt" onClick={() => go('garage')}>DONE</button>
+    </>);
+  }
+
+  // ── PARTS ───────────────────────────────────────────────
+  if (screen === 'parts') {
+    if (!car) return wrap('RAD PARTS', <p className="bad">Get a car first, ace.</p>);
+    const cat = PARTS[partCat];
+    const cur = car.parts[partCat] || 0;
+    return wrap('RAD PARTS', <>
+      <div className="panel slim"><CarPic car={car} /><Stats car={car} units={g.units} /></div>
+      <div className="tabs">{PART_KEYS.map((k) => <button key={k} className={k === partCat ? 'on' : ''} onClick={() => { Sfx.click(); setPartCat(k); }}>{PARTS[k].label}</button>)}</div>
+      <div className="list">
+        {cat.tiers.map((t, i) => {
+          const owned = i <= cur;
+          const installed = i === cur;
+          const test = { ...car, parts: { ...car.parts, [partCat]: i } };
+          const delta = carET(car).et - carET(test).et;
+          return (
+            <button key={i} className={'row part' + (installed ? ' installed' : '')} disabled={installed} onClick={() => {
+              if (i < cur) { Sfx.click(); update((n) => { activeCar(n).parts[partCat] = i; }); return say('Swapped back. No refunds on the old part!'); }
+              if (g.money < t.price) return say('Not enough cash, hotshot.', true);
+              Sfx.buy(); update((n) => { n.money -= t.price; activeCar(n).parts[partCat] = i; }); say(`${t.name} installed!`);
+            }}>
+              <div><b>{t.name}</b><small>{i === 0 ? 'Stock' : partBlurb(partCat, t)}{!installed && Math.abs(delta) > 0.005 ? ` · ${delta > 0 ? '−' : '+'}${Math.abs(delta).toFixed(2)}s ¼ mi` : ''}</small></div>
+              <span className={'price' + (installed ? ' hl' : '')}>{installed ? 'FITTED' : owned ? 'REFIT' : money(t.price)}</span>
+            </button>
+          );
+        })}
+      </div>
+    </>);
+  }
+
+  // ── CLASSIFIEDS ─────────────────────────────────────────
+  if (screen === 'classifieds') {
+    return wrap('CLASSIFIEDS', <>
+      <p className="fine center">The Daily Drag — used cars, no refunds. New ads every day.</p>
+      <div className="list">
+        {g.classifieds.map((ad) => {
+          const m = MODELS[ad.model];
+          const c = { ...ad, parts: stockParts() };
+          return (
+            <div key={ad.id} className="ad">
+              <CarPic car={c} />
+              <div className="ad-body">
+                <b>{m.year} {m.make} {m.name}</b>
+                <small>{m.hp}hp · {m.kg}kg · {m.drive} · cond {Math.round(ad.condition * 100)}% · ¼ {carET(c).et.toFixed(1)}s</small>
+                <em>“{ad.note}”</em>
+                <p className="blurb">{m.blurb}</p>
+              </div>
+              <button className="btn small" onClick={() => {
+                if (g.money < ad.price) return say('Your wallet says no.', true);
+                if (g.cars.length >= 6) return say('Garage is full (6 cars). Sell one first.', true);
+                Sfx.buy();
+                update((n) => {
+                  n.money -= ad.price;
+                  const nc = { id: 'c' + Date.now().toString(36), model: ad.model, color: ad.color, condition: ad.condition, parts: stockParts() };
+                  n.cars.push(nc); if (!n.active) n.active = nc.id;
+                  n.classifieds = n.classifieds.filter((x) => x.id !== ad.id);
+                  n.log.unshift(`Bought a ${m.year} ${m.name}.`);
+                });
+                say(`The ${m.name} is yours!`);
+              }}>{money(ad.price)}</button>
+            </div>
+          );
+        })}
+        {!g.classifieds.length && <p className="center">Sold out. Sleep and check tomorrow's paper.</p>}
+      </div>
+    </>);
+  }
+
+  // ── DINER ───────────────────────────────────────────────
+  if (screen === 'diner') {
+    const mine = car ? carET(car).et : 99;
+    return wrap('NEON DINER', <>
+      <div className="diner-sign"><span>EAT</span> · <span>RACE</span> · <span>REPEAT</span></div>
+      {!car && <p className="bad center">Nobody races a pedestrian. Get a car.</p>}
+      <div className="list">
+        {g.diner.map((rid) => {
+          const r = rivalById(rid); const rc = rivalCar(r); const et = carET(rc).et;
+          const diff = et - mine;
+          const rating = diff > 0.6 ? ['EASY', 'var(--green)'] : diff > -0.2 ? ['EVEN', 'var(--yellow)'] : diff > -1 ? ['HARD', 'var(--orange)'] : ['NO WAY', 'var(--red)'];
+          return (
+            <button key={rid} className={'rival' + (r.boss ? ' boss' : '')} disabled={!car} onClick={() => { Sfx.click(); setChallenge({ rival: r, stake: betOptions(g, r)[0] || 0, pinks: false, dist: QUARTER }); setScreen('challenge'); }}>
+              <div className="rival-top"><b>{r.name}</b><span style={{ color: rating[1] }}>{rating[0]}</span></div>
+              <CarPic car={rc} />
+              <small>{MODELS[r.model].year} {MODELS[r.model].name}{g.beaten.includes(r.id) ? ' · beaten ✓' : ''}</small>
+              <em>“{r.lines[0]}”</em>
+            </button>
+          );
+        })}
+        {!g.diner.length && <p className="center">The diner's empty. Sleep it off and come back tomorrow.</p>}
+      </div>
+      {g.beaten.filter((b) => b !== 'king').length < 6 && <p className="fine center">Beat {6 - g.beaten.filter((b) => b !== 'king').length} more different racers and the Midnight King will show.</p>}
+    </>);
+  }
+
+  // ── CHALLENGE ───────────────────────────────────────────
+  if (screen === 'challenge' && challenge && car) {
+    const r = challenge.rival;
+    const bets = betOptions(g, r);
+    const set = (p) => { Sfx.click(); setChallenge((c) => ({ ...c, ...p })); };
+    const canRace = challenge.pinks || (challenge.stake > 0 && challenge.stake <= g.money);
+    return wrap('THE CHALLENGE', <>
+      <div className="versus">
+        <div><CarPic car={car} /><small>YOU · {carET(car, challenge.dist).et.toFixed(2)}s</small></div>
+        <div className="vs">VS</div>
+        <div><CarPic car={rivalCar(r)} /><small>{r.name.split(' ')[0]} · {carET(rivalCar(r), challenge.dist).et.toFixed(2)}s</small></div>
+      </div>
+      <p className="quote">“{r.boss ? r.lines[1] : r.lines[Math.floor(Math.random() * r.lines.length)]}”</p>
+      <h2 className="sub">DISTANCE</h2>
+      <div className="seg">
+        <button className={challenge.dist === QUARTER ? 'on' : ''} onClick={() => set({ dist: QUARTER })}>¼ MILE</button>
+        <button className={challenge.dist === HALF ? 'on' : ''} onClick={() => set({ dist: HALF })}>½ MILE</button>
+      </div>
+      <h2 className="sub">STAKES</h2>
+      <div className="seg wrap">
+        {!r.boss && bets.map((b) => <button key={b} className={!challenge.pinks && challenge.stake === b ? 'on' : ''} onClick={() => set({ stake: b, pinks: false })}>{money(b)}</button>)}
+        <button className={'pinks' + (challenge.pinks ? ' on' : '')} onClick={() => set({ pinks: true })}>PINK SLIPS</button>
+      </div>
+      {!r.boss && !bets.length && !challenge.pinks && <p className="bad center">You can't cover the minimum bet. Pinks only.</p>}
+      {challenge.pinks && <p className="warn">Winner takes the loser's car. You're putting up your {MODELS[car.model].name}.</p>}
+      <button className="btn big go" disabled={!canRace} onClick={() => { Audio.unlock(); Sfx.click(); setScreen('race'); }}>LET'S RACE</button>
+      <button className="btn alt" onClick={() => go('diner')}>CHICKEN OUT</button>
+    </>);
+  }
+
+  // fallback
+  return wrap('LOST?', <button className="btn" onClick={() => go('hub')}>MAIN STREET</button>);
+}
+
+function partBlurb(cat, t) {
+  if (t.hp) return `+${Math.round((t.hp - 1) * 100)}% power${t.lag ? ', turbo lag' : ''}${t.rev ? `, +${t.rev} redline` : ''}`;
+  if (t.grip) return `grip ${t.grip.toFixed(2)}`;
+  if (t.shift) return `${t.shift.toFixed(2)}s shifts${t.close ? ', tighter ratios' : ''}`;
+  if (t.nos) return `+${t.nos}hp for ${t.dur}s`;
+  if (t.kg) return `−${Math.round((1 - t.kg) * 100)}% weight`;
+  return '';
+}
