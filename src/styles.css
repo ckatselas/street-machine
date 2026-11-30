@@ -317,3 +317,4 @@ h2.sub small.fine { font-size: 6px; }
 .sg-row span { color: var(--violet); font-size: 6px; }
 .row.car-row.active { border-color: var(--green); }
 .list.tight .car-row { padding: 8px; }
+.seg button.refused { color: var(--red); border-color: #5a1a2a; text-decoration: line-through; opacity: 0.8; }

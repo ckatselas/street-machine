@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { MODELS, PARTS, PART_KEYS, PERF_KEYS, MOD_KEYS, RIVALS, QUARTER, HALF, PAINTS, PAINT_PRICE, COLORS, stockParts, stockOwned } from './game/data.js';
-import { newGame, load, save, wipe, activeCar, carValue, repairCost, carET, refreshDay, nextDay, rivalCar, betOptions, matchOdds, wearRival, freshRival, rivalCanRace, rivalRisks, ownsPart, buyPart, installPart, sellPart, partSellPrice } from './game/store.js';
+import { newGame, load, save, wipe, activeCar, carValue, repairCost, carET, refreshDay, nextDay, rivalCar, betOptions, matchOdds, wearRival, freshRival, rivalCanRace, rivalRisks, pinkRefuseChance, pinksRefused, rollPinks, refusalLine, ownsPart, buyPart, installPart, sellPart, partSellPrice } from './game/store.js';
 import { buildSpec, MPH } from './game/physics.js';
 import { sideSpriteURL } from './game/sprites.js';
 import { Audio, Music, Sfx } from './game/audio.js';
@@ -516,7 +516,7 @@ export default function App() {
           const diff = et - mine;
           const rating = diff > 0.6 ? ['EASY', 'var(--green)'] : diff > -0.2 ? ['EVEN', 'var(--yellow)'] : diff > -1 ? ['HARD', 'var(--orange)'] : ['NO WAY', 'var(--red)'];
           return (
-            <button key={rid} className={'rival' + (r.boss ? ' boss' : '')} disabled={!car} onClick={() => { Sfx.click(); setChallenge({ rival: r, stake: betOptions(g, r)[0] || 0, pinks: false, dist: QUARTER, mode: 'drag' }); setScreen('challenge'); }}>
+            <button key={rid} className={'rival' + (r.boss ? ' boss' : '')} disabled={!car} onClick={() => { Sfx.click(); update((n) => rollPinks(n, activeCar(n), r)); setChallenge({ rival: r, stake: betOptions(g, r)[0] || 0, pinks: false, dist: QUARTER, mode: 'drag' }); setScreen('challenge'); }}>
               <div className="rival-top"><b>{r.name}</b><span style={{ color: rating[1] }}>{rating[0]}</span></div>
               <CarPic car={rc} />
               <small>{MODELS[r.model].year} {MODELS[r.model].name}{g.beaten.includes(r.id) ? ' · beaten ✓' : ''}</small>
@@ -608,7 +608,9 @@ export default function App() {
     const set = (p) => { Sfx.click(); setChallenge((c) => ({ ...c, ...p })); };
     const broken = brokenCritical(car);
     const risks = WEAR_KEYS.map((k) => [k, failChance(car, k)]).filter(([, c]) => c > 0);
-    const canRace = !broken.length && (challenge.pinks || (challenge.stake > 0 && challenge.stake <= g.money));
+    const refused = pinksRefused(g, car, r);
+    const nervous = !refused && pinkRefuseChance(g, car, r) > 0;
+    const canRace = !broken.length && ((challenge.pinks && !refused) || (challenge.stake > 0 && challenge.stake <= g.money));
     const scene = <SceneView scene="startline" data={{ car, rival: rivalCar(r, g) }} />;
     return wrap('THE CHALLENGE', <>
       <div className="versus">
@@ -617,6 +619,8 @@ export default function App() {
         <div><CarPic car={rivalCar(r, g)} /><small>{r.name.split(' ')[0]}{challenge.mode === 'road' ? '' : ` · ${carET(rivalCar(r, g), challenge.dist).et.toFixed(2)}s`}</small></div>
       </div>
       <p className="quote">“{r.boss ? r.lines[1] : r.lines[0]}”</p>
+      {refused && <p className="warn">{r.name.split(' ')[0]} eyes your car and shakes their head: “{refusalLine(r)}”</p>}
+      {nervous && challenge.pinks && <p className="fine center">{r.name.split(' ')[0]} looks nervous about your car, but agrees to race for pinks.</p>}
       <h2 className="sub">RACE TYPE</h2>
       <div className="seg">
         <button className={challenge.mode !== 'road' && challenge.dist === QUARTER ? 'on' : ''} onClick={() => set({ dist: QUARTER, mode: 'drag' })}>¼ MILE</button>
@@ -627,7 +631,7 @@ export default function App() {
       <h2 className="sub">STAKES</h2>
       <div className="seg wrap">
         {!r.boss && bets.map((b) => <button key={b} className={!challenge.pinks && challenge.stake === b ? 'on' : ''} onClick={() => set({ stake: b, pinks: false })}>{money(b)}</button>)}
-        <button className={'pinks' + (challenge.pinks ? ' on' : '')} onClick={() => set({ pinks: true })}>PINK SLIPS</button>
+        <button className={'pinks' + (challenge.pinks && !refused ? ' on' : '') + (refused ? ' refused' : '')} disabled={refused} onClick={() => set({ pinks: true })}>{refused ? 'PINKS REFUSED' : 'PINK SLIPS'}</button>
       </div>
       {!r.boss && !bets.length && !challenge.pinks && <p className="bad center">You can't cover the minimum bet. Pinks only.</p>}
       {challenge.pinks && <p className="warn">Winner takes the loser's car — with every part and mod on it. You're putting up your {MODELS[car.model].name}.</p>}

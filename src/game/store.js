@@ -249,6 +249,32 @@ export function rivalUpkeep(g) {
   }
 }
 // Rivals with a wrecked engine, tyres or gearbox sit out until they're fixed
+// Pink slips: the more your car outclasses theirs, the more likely a rival says no.
+// Each rival decides once per day (no re-rolling by backing out). The King never refuses.
+export function pinkRefuseChance(g, car, r) {
+  if (r.boss || !car) return 0;
+  const gap = carET(rivalCar(r, g)).et - carET(car).et; // seconds you're quicker by
+  return Math.max(0, Math.min(0.95, (gap - 0.25) / 1.1));
+}
+export function pinksRefused(g, car, r) {
+  const roll = g.pinkRolls?.[r.id];
+  if (!roll || roll.day !== g.day || roll.car !== car?.id) return false;
+  return roll.roll < pinkRefuseChance(g, car, r);
+}
+export function rollPinks(g, car, r) {
+  if (!g.pinkRolls) g.pinkRolls = {};
+  const prev = g.pinkRolls[r.id];
+  if (!prev || prev.day !== g.day || prev.car !== car?.id) g.pinkRolls[r.id] = { day: g.day, car: car?.id, roll: Math.random() };
+}
+const REFUSALS = [
+  "Pinks? Against THAT? I'm not stupid. Cash only.",
+  "I've seen what your ride does. My title stays in my glovebox.",
+  "Nice try, hotshot. I'll race you, but I'm keeping my car.",
+  "No pinks. My mama didn't raise a fool.",
+  "You want my car? Buy one like it. Cash race or nothing.",
+];
+export const refusalLine = (r) => REFUSALS[[...r.id].reduce((a, c) => a + c.charCodeAt(0), 0) % REFUSALS.length];
+
 export const rivalCanRace = (g, r) => brokenCritical(rivalCar(r, g)).length === 0;
 export const rivalRisks = (g, r) => riskList(rivalCar(r, g));
 
