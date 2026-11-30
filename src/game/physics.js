@@ -2,7 +2,7 @@
 //  Drivetrain + drag-race simulation (shared by player and AI)
 // ─────────────────────────────────────────────────────────────
 import { MODELS, PARTS, PART_KEYS, MOD_KEYS } from './data.js';
-import { wearOf } from './wear.js';
+import { wearOf, applyFailure } from './wear.js';
 
 const G = 9.81;
 const WHEEL_R = 0.32;
@@ -221,7 +221,7 @@ export function aiThink(r, ai, raceT) {
   if (raceT < ai.react) { r.gas = false; return; }
   r.gas = true;
   const s = r.spec;
-  if (r.shiftT <= 0 && r.gear < s.gears.length - 1) {
+  if (!r.stuck && r.shiftT <= 0 && r.gear < s.gears.length - 1) {
     const ideal = s.shiftRpm[r.gear];
     const target = ideal + ai.shiftErr * (s.redline - ideal + 300);
     if (r.rpm >= Math.min(target, s.redline - 10) || (r.limiter && Math.random() < ai.skill)) shiftUp(r);
@@ -230,15 +230,23 @@ export function aiThink(r, ai, raceT) {
 }
 
 // Headless AI-vs-AI drag race: returns true if A wins. Used to set betting odds.
-export function simDrag(specA, specB, skillA, skillB, dist) {
+// risksA/B: [[partKey, failChance], ...] for worn parts
+export function simDrag(specA, specB, skillA, skillB, dist, risksA = [], risksB = []) {
   const aiA = makeAi(skillA), aiB = makeAi(skillB);
   const A = newRacer({ ...specA, hp: specA.hp * aiA.form }), B = newRacer({ ...specB, hp: specB.hp * aiB.form });
+  const fails = [[A, risksA], [B, risksB]].flatMap(([r, risks]) => risks.filter(([, c]) => Math.random() < c).map(([k]) => ({ r, k, at: 1.2 + Math.random() * 8 })));
   const dt = 1 / 60; let t = 0;
   while ((!A.done || !B.done) && t < 90) {
     t += dt;
-    if (!A.done) aiThink(A, aiA, t); else A.gas = false;
-    if (!B.done) aiThink(B, aiB, t); else B.gas = false;
+    for (const f of fails) if (!f.hit && t >= f.at && !f.r.done) { f.hit = true; applyFailure(f.r, f.k); }
+    if (A.blown) A.resist = 0.12 * A.spec.kg * 9.81;
+    if (B.blown) B.resist = 0.12 * B.spec.kg * 9.81;
+    if (A.blown && B.blown) break;
+    if (!A.done) { aiThink(A, aiA, t); if (A.blown) A.gas = false; } else A.gas = false;
+    if (!B.done) { aiThink(B, aiB, t); if (B.blown) B.gas = false; } else B.gas = false;
     step(A, dt, t, dist); step(B, dt, t, dist);
+    if (A.done && B.blown && !B.done) break;
+    if (B.done && A.blown && !A.done) break;
   }
   return (A.finishT || 99) <= (B.finishT || 99);
 }

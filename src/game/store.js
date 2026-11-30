@@ -4,7 +4,7 @@
 import { MODELS, PARTS, PART_KEYS, RIVALS, QUARTER, HALF, stockParts, stockOwned, SELL_RATE } from './data.js';
 import { buildSpec, estimate, simDrag } from './physics.js';
 import { simRoad } from './sim.js';
-import { wearOf } from './wear.js';
+import { wearOf, WEAR_KEYS, wears, setWear, randomiseWear, applyRaceWear, riskList, brokenCritical } from './wear.js';
 
 const KEY = 'street-machine-save-v1';
 let uid = Date.now() % 100000;
@@ -32,6 +32,7 @@ export function newGame(secret = false) {
     log: [secret ? 'Day 1. You found the secret: a stainless DeLorean in the garage and $7,500 in the bank.' : 'Day 1. A rusty Nova, $2,500 and a dream.'],
   };
   g.active = g.cars[0].id;
+  ensureRivals(g);
   refreshDay(g);
   return g;
 }
@@ -43,6 +44,7 @@ export function load() {
     const g = JSON.parse(raw);
     if (!g || !g.cars) return null;
     g.cars.forEach(migrateCar);
+    ensureRivals(g);
     if (!g.sideBets) makeSideBets(g);
     return g;
   } catch (e) { return null; }
@@ -181,6 +183,7 @@ export function makeSideBets(g) {
 
 export function nextDay(g) {
   g.day++;
+  rivalUpkeep(g);
   // small daily upkeep
   refreshDay(g);
   g.log.unshift(`Day ${g.day}. New ads in the paper, new faces at the diner.`);
@@ -189,23 +192,65 @@ export function nextDay(g) {
 
 // Decimal betting odds for each side of a matchup (house keeps ~8%)
 const oddsCache = new Map();
-export function matchOdds(bet, rivalById) {
-  if (oddsCache.has(bet.id)) return oddsCache.get(bet.id);
+export function matchOdds(bet, rivalById, g) {
+  const ck = bet.id + JSON.stringify([g?.rivals?.[bet.a]?.wear, g?.rivals?.[bet.b]?.wear]);
+  if (oddsCache.has(ck)) return oddsCache.get(ck);
   const A = rivalById(bet.a), B = rivalById(bet.b);
-  const sA = buildSpec(rivalCar(A)), sB = buildSpec(rivalCar(B));
+  const cA = rivalCar(A, g), cB = rivalCar(B, g);
+  const sA = buildSpec(cA), sB = buildSpec(cB), rA = riskList(cA), rB = riskList(cB);
   const road = bet.mode === 'road';
   const N = road ? 40 : 80; let winsA = 0;
-  for (let i = 0; i < N; i++) if (road ? simRoad(sA, sB, A.skill, B.skill) : simDrag(sA, sB, A.skill, B.skill, bet.dist)) winsA++;
+  for (let i = 0; i < N; i++) if (road ? simRoad(sA, sB, A.skill, B.skill, rA, rB) : simDrag(sA, sB, A.skill, B.skill, bet.dist, rA, rB)) winsA++;
   const pA = Math.min(0.94, Math.max(0.06, (winsA + 1) / (N + 2)));
   const price = (p) => Math.max(1.05, Math.round((0.92 / p) * 20) / 20);
   const out = { pA, a: price(pA), b: price(1 - pA) };
-  oddsCache.set(bet.id, out);
+  oddsCache.set(ck, out);
   return out;
 }
 
-export function rivalCar(r) {
-  return migrateCar({ id: 'rv-' + r.id, model: r.model, color: r.color, condition: 1, parts: { ...stockParts(), ...r.parts } });
+// Each rival's car keeps its own part health in the save (g.rivals[id].wear)
+export function rivalCar(r, g) {
+  const car = migrateCar({ id: 'rv-' + r.id, model: r.model, color: r.color, condition: 1, parts: { ...stockParts(), ...r.parts } });
+  const st = g?.rivals?.[r.id];
+  if (st) { car.wear = { ...st.wear }; car.condition = st.condition ?? 1; }
+  return car;
 }
+// Create missing rival states: they start with a few miles on their parts (better drivers keep tidier cars)
+export function ensureRivals(g) {
+  if (!g.rivals) g.rivals = {};
+  for (const r of RIVALS) if (!g.rivals[r.id]) {
+    const car = rivalCar(r);
+    randomiseWear(car, 0.62 + r.skill * 0.3);
+    g.rivals[r.id] = { wear: car.wear, condition: 1 };
+  }
+}
+// Wear a rival's parts after a race they were in
+export function wearRival(g, r, res) {
+  ensureRivals(g);
+  const car = rivalCar(r, g);
+  applyRaceWear(car, res);
+  g.rivals[r.id].wear = car.wear;
+}
+// A rival who lost their car on pink slips turns up next time in a fresh one
+export function freshRival(g, r) { ensureRivals(g); g.rivals[r.id] = { wear: {}, condition: 1 }; }
+// Overnight: everyone races around town (wear), then fixes what they can afford to
+export function rivalUpkeep(g) {
+  ensureRivals(g);
+  for (const r of RIVALS) {
+    const car = rivalCar(r, g);
+    for (const k of WEAR_KEYS) {
+      if (!wears(car, k)) continue;
+      let w = wearOf(car, k) - (0.02 + Math.random() * 0.08);
+      if (w <= 0.05) w = 0.9; // broken parts always get fixed overnight
+      else if (w < 0.4 && Math.random() < r.skill * 0.75) w = 0.9; // careful drivers repair worn parts; sloppy ones push their luck
+      setWear(car, k, Math.max(0.02, w));
+    }
+    g.rivals[r.id].wear = car.wear;
+  }
+}
+// Rivals with a wrecked engine, tyres or gearbox sit out until they're fixed
+export const rivalCanRace = (g, r) => brokenCritical(rivalCar(r, g)).length === 0;
+export const rivalRisks = (g, r) => riskList(rivalCar(r, g));
 
 export function betOptions(g, r) {
   const base = [150, 300, 600, 1200, 2500, 5000, 10000];

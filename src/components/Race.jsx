@@ -4,7 +4,7 @@ import { createRenderer, W, H } from '../game/render.js';
 import { EngineVoice, Sfx, Music } from '../game/audio.js';
 import { PARTS } from '../game/data.js';
 import { makeTrack, cornerSpeed } from '../game/track.js';
-import { WEAR_KEYS, failChance, FAIL_TEXT } from '../game/wear.js';
+import { FAIL_TEXT, applyFailure, rollFailures } from '../game/wear.js';
 import { aiRoadControl, npcCrashChance } from '../game/sim.js';
 
 const G = 9.81;
@@ -31,31 +31,30 @@ export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units,
     if (road) { P.lat = -1.7; O.lat = 1.7; }
     const quantum = car.model === 'delorean' && PARTS.induction.tiers[car.parts?.induction || 0].look === 'quantum';
     let warpFlash = 0, crashed = false, crashT = 0, tooFast = false;
-    // worn parts may fail: roll once, at a random moment during the race
-    const failures = spectate ? [] : WEAR_KEYS.filter((k) => Math.random() < failChance(car, k))
-      .map((k) => ({ k, at: 1.2 + Math.random() * (road ? 45 : 8), done: false }));
-    const failed = [];
+    // worn parts may fail — for you AND the NPCs: roll once, at a random moment during the race
+    const nameP = spectate ? spectate.nameA : null, nameO = spectate ? spectate.nameB : rival.name;
+    const raceLen = road ? 45 : 8;
+    const failures = [
+      ...rollFailures(car, raceLen).map((f) => ({ ...f, r: P, name: nameP })),
+      ...rollFailures(rivalCar, raceLen).map((f) => ({ ...f, r: O, name: nameO })),
+    ];
+    const failed = [], oppFailed = [];
     let spinTime = 0, shifts = 0, nosUsed = false, failMsgUntil = 0;
-    const breakPart = (k) => {
-      failed.push(k);
-      msg = FAIL_TEXT[k]; failMsgUntil = raceT + 1.8; flash = true;
-      Sfx.blow(k === 'engine' || k === 'tires');
-      const s = P.spec;
-      if (k === 'engine') { P.blown = true; P.gas = false; }
-      if (k === 'induction') { s.hp *= 0.78; s.lag = false; }
-      if (k === 'exhaust') { s.hp *= 0.95; }
-      if (k === 'tires') { s.grip *= 0.5; }
-      if (k === 'trans') { P.stuck = true; }
-      if (k === 'nitrous') { P.nosOn = false; P.nosLeft = 0; }
-      if (k === 'suspension') { s.grip *= 0.85; s.axleAdd = 0; }
+    const breakPart = (f) => {
+      (f.r === P ? failed : oppFailed).push(f.k);
+      msg = (f.name ? f.name.split(' ')[0].toUpperCase() + ': ' : '') + FAIL_TEXT[f.k];
+      failMsgUntil = raceT + 1.8; flash = true;
+      Sfx.blow(f.k === 'engine' || f.k === 'tires');
+      applyFailure(f.r, f.k);
     };
     const ai = makeAi(rival.skill);
     const aiP = spectate ? makeAi(spectate.skillA) : null;
-    // spectated road races: either NPC might wipe out
-    const npcCrash = spectate && road ? [
-      [P, Math.random() < npcCrashChance(spectate.skillA) ? 5 + Math.random() * 55 : Infinity, spectate.nameA],
-      [O, Math.random() < npcCrashChance(rival.skill) ? 5 + Math.random() * 55 : Infinity, spectate.nameB],
+    // road races: NPCs can wipe out too (both of them when you're spectating)
+    const npcCrash = road ? [
+      ...(spectate ? [[P, Math.random() < npcCrashChance(spectate.skillA) ? 5 + Math.random() * 55 : Infinity, spectate.nameA]] : []),
+      [O, Math.random() < npcCrashChance(rival.skill) ? 5 + Math.random() * 55 : Infinity, nameO],
     ] : [];
+    let oppCrashed = false;
     O.spec.hp *= ai.form;
     if (aiP) P.spec.hp *= aiP.form;
     const rend = createRenderer(canvasRef.current, car, rivalCar);
@@ -70,6 +69,7 @@ export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units,
     const oppThink = (tNow) => {
       if (!O.done) {
         aiThink(O, ai, tNow);
+        if (O.blown) O.gas = false;
         if (road) {
           const ahead = track.maxAhead(O.x, O.v * 1.6 + 25);
           const vmax = cornerSpeed(ahead, O.spec.grip, O.spec.cl, O.spec.kg) * (0.88 + ai.skill * 0.1);
@@ -133,17 +133,19 @@ export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units,
         let guard = 0;
         while (acc >= DT && guard++ < 30000) {
           acc -= DT; raceT += DT;
+          // ── failures & NPC crashes ──
+          for (const f of failures) if (!f.done && raceT >= f.at && !f.r.done) { f.done = true; breakPart(f); }
+          for (const [r, at, name] of npcCrash) if (!r.done && raceT >= at) {
+            r.done = true; r.finishT = 99; r.trap = r.v; r.gas = false; r.wrecked = true;
+            msg = name.split(' ')[0].toUpperCase() + ' CRASHED!'; failMsgUntil = raceT + 2; flash = true; Sfx.crash();
+            if (r === P) crashed = true; else oppCrashed = true;
+          }
+          if (O.blown && !O.done) O.resist = (O.resist || 0) + 0.12 * O.spec.kg * G;
           // ── player ──
           if (spectate) {
-            for (const [r, at, name] of npcCrash) if (!r.done && raceT >= at) {
-              r.done = true; r.finishT = 99; r.trap = r.v; r.gas = false; r.wrecked = true;
-              msg = name.split(' ')[0].toUpperCase() + ' CRASHED!'; failMsgUntil = raceT + 2; flash = true; Sfx.crash();
-              if (r === P) crashed = true;
-            }
-            if (!P.done) { aiThink(P, aiP, raceT); if (road) { aiRoadControl(P, aiP, track, raceT); P.lat = -1.7; } }
+            if (!P.done) { aiThink(P, aiP, raceT); if (road) { aiRoadControl(P, aiP, track, raceT); P.lat = -1.7; } if (P.blown) { P.gas = false; P.resist = (P.resist || 0) + 0.12 * P.spec.kg * G; } }
             else { P.gas = false; if (road) P.resist = 0.9 * P.spec.kg * G; }
           } else if (!P.done) {
-            for (const f of failures) if (!f.done && raceT >= f.at) { f.done = true; breakPart(f.k); }
             P.gas = inp.gas && !P.blown;
             if (P.blown) P.resist = (P.resist || 0) + 0.12 * P.spec.kg * G;
             if (inp.shift) { inp.shift = false; if (!P.stuck && shiftUp(P)) { Sfx.shift(); shifts++; } }
@@ -180,7 +182,7 @@ export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units,
           reported = true;
           onDone({
             won: !crashed && P.finishT <= O.finishT,
-            crashed, mode, failed, spinTime, shifts, nosUsed,
+            crashed, mode, failed, spinTime, shifts, nosUsed, oppFailed, oppCrashed, oppNos: O.nosLeft < O.spec.nosDur,
             pET: P.finishT, pTrap: P.trap, oET: O.finishT, oTrap: O.trap, limiterTime: P.limiterTime,
           });
         }

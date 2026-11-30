@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { MODELS, PARTS, PART_KEYS, PERF_KEYS, MOD_KEYS, RIVALS, QUARTER, HALF, PAINTS, PAINT_PRICE, COLORS, stockParts, stockOwned } from './game/data.js';
-import { newGame, load, save, wipe, activeCar, carValue, repairCost, carET, refreshDay, nextDay, rivalCar, betOptions, matchOdds, ownsPart, buyPart, installPart, sellPart, partSellPrice } from './game/store.js';
+import { newGame, load, save, wipe, activeCar, carValue, repairCost, carET, refreshDay, nextDay, rivalCar, betOptions, matchOdds, wearRival, freshRival, rivalCanRace, rivalRisks, ownsPart, buyPart, installPart, sellPart, partSellPrice } from './game/store.js';
 import { buildSpec, MPH } from './game/physics.js';
 import { sideSpriteURL } from './game/sprites.js';
 import { Audio, Music, Sfx } from './game/audio.js';
@@ -127,7 +127,7 @@ export default function App() {
   if (screen === 'watch' && wager) {
     const A = rivalById(wager.bet.a), B = rivalById(wager.bet.b);
     return (
-      <Race car={rivalCar(A)} rival={B} rivalCar={rivalCar(B)} dist={wager.bet.dist} mode={wager.bet.mode || 'drag'} units={g.units} autoShift={false}
+      <Race car={rivalCar(A, g)} rival={B} rivalCar={rivalCar(B, g)} dist={wager.bet.dist} mode={wager.bet.mode || 'drag'} units={g.units} autoShift={false}
         spectate={{ nameA: A.name, nameB: B.name, skillA: A.skill, bet: wager }}
         onDone={(res) => {
           const winner = res.won ? 'a' : 'b';
@@ -136,6 +136,8 @@ export default function App() {
           update((n) => {
             n.money += payout;
             n.sideBets = (n.sideBets || []).filter((x) => x.id !== wager.bet.id);
+            wearRival(n, A, { mode: res.mode, limiterTime: 0, spinTime: 0.4, shifts: 4, crashed: res.crashed, failed: res.failed });
+            wearRival(n, B, { mode: res.mode, limiterTime: 0, spinTime: 0.4, shifts: 4, crashed: res.oppCrashed, failed: res.oppFailed });
             n.log.unshift(won ? `Side bet came in: +${money(payout - wager.stake)} on ${(winner === 'a' ? A : B).name}.` : `Lost a ${money(wager.stake)} side bet.`);
             n.log = n.log.slice(0, 12);
           });
@@ -148,7 +150,7 @@ export default function App() {
 
   // ── RACE ────────────────────────────────────────────────
   if (screen === 'race' && challenge && car) {
-    const rc = rivalCar(challenge.rival);
+    const rc = rivalCar(challenge.rival, g);
     return (
       <Race car={car} rival={challenge.rival} rivalCar={rc} dist={challenge.dist} mode={challenge.mode || 'drag'} units={g.units} autoShift={g.autoShift}
         onDone={(res) => {
@@ -162,12 +164,14 @@ export default function App() {
             const me = activeCar(n);
             me.condition = Math.max(0.2, Math.round((me.condition - wear) * 100) / 100);
             applyRaceWear(me, res);
+            wearRival(n, r, { mode: res.mode, limiterTime: 0, spinTime: 0.4, shifts: 4, nosUsed: res.oppNos, crashed: res.oppCrashed, failed: res.oppFailed });
             if (res.won) {
               n.wins++; n.rep += road ? r.tier * 2 : r.tier;
               if (!n.beaten.includes(r.id)) n.beaten.push(r.id);
               if (out.pinks) {
-                const won = { ...rivalCar(r), id: 'c' + Date.now().toString(36), condition: 0.9, wear: {} }; // keeps all its parts + mods
-                randomiseWear(won, 0.75);
+                const won = { ...rivalCar(r, n), id: 'c' + Date.now().toString(36), condition: 0.9 }; // keeps all its parts, mods and their wear
+                if (res.oppFailed?.length || res.oppCrashed) applyRaceWear(won, { mode: res.mode, limiterTime: 0, crashed: res.oppCrashed, failed: res.oppFailed });
+                freshRival(n, r);
                 n.cars.push(won); out.wonCar = won;
               } else n.money += out.payout;
               if (r.boss) n.kingBeaten = true;
@@ -230,6 +234,7 @@ export default function App() {
         </tbody>
       </table>
       {r.crashed && <div className="panel cops"><p className="bad">You wiped out into the barrier.</p><p>Lost the race{r.pinks ? ' — and the car' : ` and ${money(r.stake)}`}. The car took heavy damage — get it to the garage.</p></div>}
+      {(r.oppFailed?.length > 0 || r.oppCrashed) && <div className="panel"><p className="hl">{r.rival.name.split(' ')[0].toUpperCase()}'S BAD NIGHT</p><p>{r.oppCrashed ? 'Wiped out into the barrier. ' : ''}{r.oppFailed?.length ? `${r.oppFailed.map((k) => LABEL[k]).join(' and ')} let go mid-race.` : ''}</p></div>}
       {r.failed?.length > 0 && <div className="panel cops"><p className="bad">MECHANICAL FAILURE</p><p>{r.failed.map((k) => LABEL[k]).join(', ')} gave out mid-race. Repair or replace {r.failed.length > 1 ? 'them' : 'it'} in the garage.</p></div>}
       {r.limiterTime > 0.6 && <p className="warn">You bounced off the rev limiter for {r.limiterTime.toFixed(1)}s. Shift earlier — the motor took a beating.</p>}
       {r.wonCar && <div className="panel"><p>You won {r.rival.name}'s</p><CarPic car={r.wonCar} big /><p className="hl">{MODELS[r.wonCar.model].year} {MODELS[r.wonCar.model].name}</p><p className="fine">All its parts and mods come with it.</p></div>}
@@ -485,12 +490,14 @@ export default function App() {
   // ── DINER ───────────────────────────────────────────────
   if (screen === 'diner') {
     const mine = car ? carET(car).et : 99;
-    const scene = <SceneView scene="diner" data={{ cars: g.diner.map((rid) => rivalCar(rivalById(rid))) }} />;
+    const here = g.diner.filter((rid) => rivalCanRace(g, rivalById(rid)));
+    const benched = g.diner.filter((rid) => !rivalCanRace(g, rivalById(rid)));
+    const scene = <SceneView scene="diner" data={{ cars: here.map((rid) => rivalCar(rivalById(rid), g)) }} />;
     return wrap('NEON DINER', <>
       {!car && <p className="bad center">Nobody races a pedestrian. Get a car.</p>}
       <div className="list">
-        {g.diner.map((rid) => {
-          const r = rivalById(rid); const rc = rivalCar(r); const et = carET(rc).et;
+        {here.map((rid) => {
+          const r = rivalById(rid); const rc = rivalCar(r, g); const et = carET(rc).et;
           const diff = et - mine;
           const rating = diff > 0.6 ? ['EASY', 'var(--green)'] : diff > -0.2 ? ['EVEN', 'var(--yellow)'] : diff > -1 ? ['HARD', 'var(--orange)'] : ['NO WAY', 'var(--red)'];
           return (
@@ -499,21 +506,23 @@ export default function App() {
               <CarPic car={rc} />
               <small>{MODELS[r.model].year} {MODELS[r.model].name}{g.beaten.includes(r.id) ? ' · beaten ✓' : ''}</small>
               <em>“{r.lines[0]}”</em>
+              {rivalRisks(g, r).length > 0 && <small className="worn">⚠ Worn: {rivalRisks(g, r).map(([k, c]) => `${LABEL[k]} ${Math.round(c * 100)}%`).join(' · ')} failure risk</small>}
             </button>
           );
         })}
-        {!g.diner.length && <p className="center">The diner's empty. Sleep it off and come back tomorrow.</p>}
+        {!here.length && <p className="center">The diner's empty. Sleep it off and come back tomorrow.</p>}
+        {benched.length > 0 && <p className="fine center">{benched.map((rid) => rivalById(rid).name.split(' ')[0]).join(', ')} {benched.length > 1 ? 'are' : 'is'} at the mechanic after a blow-up — back tomorrow.</p>}
       </div>
       {(g.sideBets || []).length > 0 && <>
         <h2 className="sub">SIDE BETS <small className="fine">· watch the regulars race, back a winner</small></h2>
         <div className="list">
-          {(g.sideBets || []).map((bet) => {
-            const A = rivalById(bet.a), B = rivalById(bet.b), o = matchOdds(bet, rivalById);
+          {(g.sideBets || []).filter((bet) => rivalCanRace(g, rivalById(bet.a)) && rivalCanRace(g, rivalById(bet.b))).map((bet) => {
+            const A = rivalById(bet.a), B = rivalById(bet.b), o = matchOdds(bet, rivalById, g);
             return (
               <button key={bet.id} className={'sidebet' + (bet.mode === 'road' ? ' road' : '')} onClick={() => { Sfx.click(); const road = bet.mode === 'road'; setWager({ bet, pick: o.pA >= 0.5 ? 'a' : 'b', stake: road ? (g.money >= 1000 ? 1000 : 250) : Math.min(200, Math.max(50, Math.floor(g.money / 50) * 50)), odds: o.pA >= 0.5 ? o.a : o.b }); setScreen('sidebet'); }}>
-                <div className="sb-side"><CarPic car={rivalCar(A)} /><b>{A.name.split(' ')[0]}</b><span className="odds cy">{o.a.toFixed(2)}</span></div>
+                <div className="sb-side"><CarPic car={rivalCar(A, g)} /><b>{A.name.split(' ')[0]}</b><span className="odds cy">{o.a.toFixed(2)}</span></div>
                 <div className="sb-mid"><span>VS</span><small>{bet.mode === 'road' ? 'ROAD RACE' : bet.dist === QUARTER ? '¼ MILE' : '½ MILE'}</small>{bet.mode === 'road' && <small className="hs">HIGH STAKES</small>}</div>
-                <div className="sb-side"><CarPic car={rivalCar(B)} /><b>{B.name.split(' ')[0]}</b><span className="odds pk">{o.b.toFixed(2)}</span></div>
+                <div className="sb-side"><CarPic car={rivalCar(B, g)} /><b>{B.name.split(' ')[0]}</b><span className="odds pk">{o.b.toFixed(2)}</span></div>
               </button>
             );
           })}
@@ -525,17 +534,17 @@ export default function App() {
 
   // ── SIDE BET SLIP ───────────────────────────────────────
   if (screen === 'sidebet' && wager) {
-    const A = rivalById(wager.bet.a), B = rivalById(wager.bet.b), o = matchOdds(wager.bet, rivalById);
+    const A = rivalById(wager.bet.a), B = rivalById(wager.bet.b), o = matchOdds(wager.bet, rivalById, g);
     const pick = (p) => { Sfx.click(); setWager((w) => ({ ...w, pick: p, odds: p === 'a' ? o.a : o.b })); };
     const roadBet = wager.bet.mode === 'road';
     const stakes = (roadBet ? [250, 500, 1000, 2500, 5000, 10000, 25000] : [50, 100, 250, 500, 1000, 2500, 5000]).filter((v) => v <= g.money);
-    const scene = <SceneView scene="startline" data={{ car: rivalCar(A), rival: rivalCar(B) }} />;
+    const scene = <SceneView scene="startline" data={{ car: rivalCar(A, g), rival: rivalCar(B, g) }} />;
     return wrap('SIDE BET', <>
       <p className="center fine">{roadBet ? 'Road race · 1.5 miles of bends · high stakes, and either driver could wipe out' : wager.bet.dist === QUARTER ? 'Quarter mile' : 'Half mile'} · odds are what you get back per $1, including your stake</p>
       <div className="pick">
         {[['a', A, o.a, o.pA], ['b', B, o.b, 1 - o.pA]].map(([k, r, odd, p]) => (
           <button key={k} className={'pick-card' + (wager.pick === k ? ' on' : '') + (k === 'a' ? ' cyan' : ' pink')} onClick={() => pick(k)}>
-            <CarPic car={rivalCar(r)} />
+            <CarPic car={rivalCar(r, g)} />
             <b>{r.name}</b>
             <small>{MODELS[r.model].year} {MODELS[r.model].name}</small>
             <span className="odds">{odd.toFixed(2)}</span>
@@ -585,12 +594,12 @@ export default function App() {
     const broken = brokenCritical(car);
     const risks = WEAR_KEYS.map((k) => [k, failChance(car, k)]).filter(([, c]) => c > 0);
     const canRace = !broken.length && (challenge.pinks || (challenge.stake > 0 && challenge.stake <= g.money));
-    const scene = <SceneView scene="startline" data={{ car, rival: rivalCar(r) }} />;
+    const scene = <SceneView scene="startline" data={{ car, rival: rivalCar(r, g) }} />;
     return wrap('THE CHALLENGE', <>
       <div className="versus">
         <div><CarPic car={car} /><small>YOU{challenge.mode === 'road' ? '' : ` · ${carET(car, challenge.dist).et.toFixed(2)}s`}</small></div>
         <div className="vs">VS</div>
-        <div><CarPic car={rivalCar(r)} /><small>{r.name.split(' ')[0]}{challenge.mode === 'road' ? '' : ` · ${carET(rivalCar(r), challenge.dist).et.toFixed(2)}s`}</small></div>
+        <div><CarPic car={rivalCar(r, g)} /><small>{r.name.split(' ')[0]}{challenge.mode === 'road' ? '' : ` · ${carET(rivalCar(r, g), challenge.dist).et.toFixed(2)}s`}</small></div>
       </div>
       <p className="quote">“{r.boss ? r.lines[1] : r.lines[0]}”</p>
       <h2 className="sub">RACE TYPE</h2>
@@ -608,6 +617,7 @@ export default function App() {
       {!r.boss && !bets.length && !challenge.pinks && <p className="bad center">You can't cover the minimum bet. Pinks only.</p>}
       {challenge.pinks && <p className="warn">Winner takes the loser's car — with every part and mod on it. You're putting up your {MODELS[car.model].name}.</p>}
       {broken.length > 0 && <p className="bad center">Your {broken.map((k) => LABEL[k].toLowerCase()).join(' and ')} {broken.length > 1 ? 'are' : 'is'} wrecked. Fix it in the garage before you race.</p>}
+      {rivalRisks(g, r).length > 0 && <p className="fine center">Word is {r.name.split(' ')[0]}'s car is tired: {rivalRisks(g, r).map(([k, c]) => `${LABEL[k]} ${Math.round(c * 100)}%`).join(' · ')} chance to let go.</p>}
       {risks.length > 0 && !broken.length && <p className="warn">⚠ Worn parts could fail mid-race: {risks.map(([k, c]) => `${LABEL[k]} ${Math.round(c * 100)}%`).join(' · ')}</p>}
       <button className="btn big go" disabled={!canRace} onClick={() => { Audio.unlock(); Sfx.click(); setScreen('race'); }}>LET'S RACE</button>
       <button className="btn alt" onClick={() => go('diner')}>CHICKEN OUT</button>

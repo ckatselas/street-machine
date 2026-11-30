@@ -70,6 +70,23 @@ export function applyRaceWear(car, res) {
   for (const k of res.failed || []) if (wears(car, k)) setWear(car, k, 0);
 }
 
+// What a part failure does to a racer mid-race (shared by the live race and the odds sims)
+export function applyFailure(r, k) {
+  const s = r.spec;
+  if (k === 'engine') { r.blown = true; r.gas = false; }
+  if (k === 'induction') { s.hp *= 0.78; s.lag = false; }
+  if (k === 'exhaust') { s.hp *= 0.95; }
+  if (k === 'tires') { s.grip *= 0.5; }
+  if (k === 'trans') { r.stuck = true; }
+  if (k === 'nitrous') { r.nosOn = false; r.nosLeft = 0; }
+  if (k === 'suspension') { s.grip *= 0.85; s.axleAdd = 0; }
+}
+// Roll which parts will fail this race, and when
+export function rollFailures(car, raceLen) {
+  return WEAR_KEYS.filter((k) => Math.random() < failChance(car, k)).map((k) => ({ k, at: 1.2 + Math.random() * raceLen, done: false }));
+}
+export const riskList = (car) => WEAR_KEYS.map((k) => [k, failChance(car, k)]).filter(([, c]) => c > 0);
+
 // Used / won cars arrive with some miles on their parts
 export function randomiseWear(car, around) {
   for (const k of WEAR_KEYS) if (wears(car, k)) setWear(car, k, Math.max(0.25, Math.min(1, around + (Math.random() - 0.5) * 0.35)));
