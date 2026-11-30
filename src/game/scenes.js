@@ -193,9 +193,20 @@ function diner(g, t, d) {
   neon(g, 'EAT RACE REPEAT', 120, 89, 6, '#00e5ff', t, 9);
   // lot
   R(g, '#1f1a30', 0, 98, SW, 52); R(g, '#3a3150', 0, 98, SW, 2);
-  for (let x = 0; x < SW; x += 80) R(g, '#fff36b', x, 102, 1, 48);
   lamp(g, 14, 100, 60, t, '#ff9bf0'); lamp(g, 236, 100, 60, t, '#ff9bf0');
-  (d.cars || []).slice(0, 3).forEach((c, i) => { shadow(g, 4 + i * 80, 140, 62); car(g, c, 1 + i * 80, 141, 0.63); });
+  // cars parked side by side, noses to the diner — we see their tails
+  const cars = (d.cars || []).slice(0, 4);
+  const n = Math.max(cars.length, 1), bay = Math.min(60, SW / n), x0 = (SW - bay * n) / 2;
+  for (let i = 0; i <= n; i++) R(g, '#fff36b', x0 + i * bay, 104, 1, 42);
+  R(g, '#fff36b', x0, 104, bay * n, 1); // curb stop line
+  cars.forEach((c, i) => {
+    const sp = rearSprite(c), s = 0.9, w = 64 * s, h = 40 * s;
+    const x = Math.round(x0 + i * bay + (bay - w) / 2), y = 144 - Math.round(h);
+    g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(x + 3, 142, w - 6, 3);
+    g.drawImage(sp, x, y, Math.round(w), Math.round(h));
+    // idling exhaust wisps
+    const k = (t * 1.5 + i * 0.37) % 1; g.globalAlpha = 0.35 * (1 - k); R(g, '#d8d0f0', x + 10 - k * 4, 140 - k * 10, 2 + k * 4, 2 + k * 4); g.globalAlpha = 1;
+  });
 }
 
 // ── START LINE (challenge) ────────────────────────────────────
