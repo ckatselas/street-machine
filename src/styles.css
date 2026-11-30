@@ -208,3 +208,25 @@ h2.sub { font-size: 10px; color: var(--cyan); margin: 6px 0 0; }
 .pad-gas { background: var(--green); color: #002a0c; }
 .pad-shift { background: var(--pink); color: #2a0020; }
 .pad-nos { background: #2a7bff; color: #fff; font-size: 12px; }
+
+/* scene backdrops — full-bleed pixel canvas under the top bar */
+.scene { position: relative; margin: 0 -12px 4px; border-bottom: 2px solid var(--pink); box-shadow: 0 4px 0 #000; background: #0a0016; }
+.scene canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.scene.tappable { cursor: pointer; }
+.scene-cap { position: absolute; left: 8px; right: 8px; bottom: 6px; display: flex; gap: 8px; align-items: center; font-size: 7px; color: var(--yellow); text-shadow: 1px 1px 0 #000; }
+.scene-cap .bar { max-width: 90px; }
+@media (min-width: 521px) { .scene { margin: 0 0 4px; } }
+
+.pl-head { color: var(--cyan); margin-top: 6px; font-size: 7px; }
+.row-btns .btn.danger { grid-column: span 2; }
+
+/* part rows: main tap area + sell button */
+.row.part { padding: 0; align-items: stretch; }
+.row.part .part-main { flex: 1; display: flex; justify-content: space-between; align-items: center; gap: 8px; background: none; border: 0; padding: 12px; text-align: left; font-size: 9px; }
+.row.part .part-main:disabled { opacity: 1; }
+.row.part.owned { border-color: var(--cyan); }
+.row.part .part-sell { background: #2a0612; border: 0; border-left: 2px solid #3a1a6a; color: var(--red); font-size: 7px; padding: 0 8px; min-width: 72px; }
+.row small.good { color: var(--green); }
+.row small.badtxt { color: var(--orange); }
+.row-btns .btn.wide { grid-column: span 2; }
+.btn.go { color: #002a0c; }

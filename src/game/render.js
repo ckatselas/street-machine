@@ -136,8 +136,8 @@ function drawGantry(g, z) {
 
 function drawCar(g, sprite, wx, z, shake, nos, spin, t) {
   const p = proj(wx, z);
-  const scale = (1.95 * p.s) / 48 * 1.12;
-  const w = 48 * scale, h = 30 * scale;
+  const scale = (2.05 * p.s) / 64 * 1.12;
+  const w = 64 * scale, h = 40 * scale;
   const x = Math.round(p.x - w / 2 + (shake ? (Math.random() - 0.5) * 2 : 0));
   const y = Math.round(p.y - h + (shake ? (Math.random() - 0.5) * 1.5 : 0));
   // neon underglow
@@ -159,8 +159,8 @@ export function createRenderer(canvas, playerCar, oppCar) {
   const g = canvas.getContext('2d');
   g.imageSmoothingEnabled = false;
   if (!bg) bg = buildBackground();
-  const ps = rearSprite(playerCar.model, playerCar.color);
-  const os = rearSprite(oppCar.model, oppCar.color);
+  const ps = rearSprite(playerCar);
+  const os = rearSprite(oppCar);
   const smoke = [];
 
   function frame(state) {

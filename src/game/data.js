@@ -195,35 +195,89 @@ export const PARTS = {
       { name: 'Fiberglass Panels', price: 3200, kg: 0.85 },
     ],
   },
+  // ── MODS: bodywork & chassis. These change how the car looks AND drives ──
+  // cda: drag multiplier · cl: downforce area (m²) · gripMul · kgAdd · hp · axle (launch weight transfer)
+  aero: {
+    label: 'Spoiler', group: 'mods',
+    tiers: [
+      { name: 'Factory Tail', price: 0 },
+      { name: 'Lip Spoiler', price: 350, cda: 0.99, cl: 0.18, look: 'lip' },
+      { name: 'Ducktail', price: 650, cl: 0.4, look: 'duck' },
+      { name: 'Rear Wing', price: 1500, cda: 1.04, cl: 1.0, look: 'wing' },
+      { name: 'Pro-Street Big Wing', price: 2800, cda: 1.07, cl: 1.7, look: 'bigwing' },
+    ],
+  },
+  kit: {
+    label: 'Body Kit', group: 'mods',
+    tiers: [
+      { name: 'Factory Body', price: 0 },
+      { name: 'Front Air Dam', price: 450, cda: 0.96, cl: 0.12, look: 'dam' },
+      { name: 'Ground Effects Kit', price: 1700, cda: 0.91, cl: 0.3, kgAdd: 12, look: 'skirts' },
+      { name: 'Wide-Body Flares', price: 3300, cda: 1.03, gripMul: 1.08, kgAdd: 22, look: 'flares' },
+    ],
+  },
+  hood: {
+    label: 'Hood', group: 'mods',
+    tiers: [
+      { name: 'Factory Hood', price: 0 },
+      { name: 'Fiberglass Hood', price: 700, kgAdd: -18, look: 'flat' },
+      { name: 'Cowl Induction Hood', price: 950, hp: 1.03, look: 'cowl' },
+      { name: 'Carbon Scoop Hood', price: 2300, hp: 1.04, kgAdd: -22, cda: 1.01, look: 'scoop' },
+    ],
+  },
+  wheels: {
+    label: 'Wheels', group: 'mods',
+    tiers: [
+      { name: 'Factory Wheels', price: 0 },
+      { name: 'Chrome Deep-Dish', price: 800, kgAdd: 18, look: 'deepdish' },
+      { name: 'Lightweight Mesh', price: 1500, kgAdd: -32, look: 'mesh' },
+      { name: 'Forged Racing 5-Spoke', price: 2900, kgAdd: -58, look: 'race' },
+    ],
+  },
+  suspension: {
+    label: 'Suspension', group: 'mods',
+    tiers: [
+      { name: 'Factory Springs', price: 0 },
+      { name: 'Lowering Springs', price: 500, cda: 0.97, axle: -0.02, look: 'low' },
+      { name: 'Coilovers', price: 1300, cda: 0.97, gripMul: 1.03, look: 'low' },
+      { name: 'Drag Suspension', price: 1800, axle: 0.08, look: 'rake' },
+    ],
+  },
 };
+// Every non-mod part is in the "perf" group
+for (const k of Object.keys(PARTS)) if (!PARTS[k].group) PARTS[k].group = 'perf';
 export const PART_KEYS = Object.keys(PARTS);
+export const PERF_KEYS = PART_KEYS.filter((k) => PARTS[k].group === 'perf');
+export const MOD_KEYS = PART_KEYS.filter((k) => PARTS[k].group === 'mods');
 export const stockParts = () => Object.fromEntries(PART_KEYS.map((k) => [k, 0]));
+export const stockOwned = () => Object.fromEntries(PART_KEYS.map((k) => [k, [0]]));
+export const SELL_RATE = 0.5;
 
 // Rivals hanging out at the Neon Diner. tier 1 (easy) → 5 (boss)
 export const RIVALS = [
   { id: 'sal', name: 'Sal "Rust Bucket" Moreno', tier: 1, model: 'nova', parts: { tires: 1 }, skill: 0.35, bank: 1200, color: 'rust',
     lines: ['My Nova\'s got character. Mostly rust, but character.', 'You look like you need a lesson, pal.'] },
-  { id: 'debbie', name: 'Debbie Laserbeam', tier: 1, model: 'omni', parts: { exhaust: 1 }, skill: 0.5, bank: 1500, color: 'hotpink',
+  { id: 'debbie', name: 'Debbie Laserbeam', tier: 1, model: 'omni', parts: { exhaust: 1, aero: 1, wheels: 2 }, skill: 0.5, bank: 1500, color: 'hotpink',
     lines: ['Like, totally ready to smoke you.', 'Gag me with a spoon — is THAT your ride?'] },
-  { id: 'kimiko', name: 'Kimiko "Apex" Sato', tier: 2, model: 'ae86', parts: { engine: 1, tires: 2, weight: 1 }, skill: 0.75, bank: 2500, color: 'panda',
+  { id: 'kimiko', name: 'Kimiko "Apex" Sato', tier: 2, model: 'ae86', parts: { engine: 1, tires: 2, weight: 1, suspension: 2, wheels: 2 }, skill: 0.75, bank: 2500, color: 'panda',
     lines: ['I don\'t brake for straight lines.', 'My car weighs less than your ego.'] },
-  { id: 'chip', name: 'Chip Neon', tier: 2, model: 'rx7', parts: { engine: 1, exhaust: 2, tires: 1 }, skill: 0.6, bank: 2800, color: 'laser',
+  { id: 'chip', name: 'Chip Neon', tier: 2, model: 'rx7', parts: { engine: 1, exhaust: 2, tires: 1, aero: 3, kit: 1 }, skill: 0.6, bank: 2800, color: 'laser',
     lines: ['Brap brap brap! That\'s rotary for "you lose".', 'Radical. Totally radical. Let\'s go.'] },
-  { id: 'duke', name: 'Big Earl Duke', tier: 2, model: 'transam', parts: { exhaust: 1 }, skill: 0.55, bank: 3500, color: 'blackgold',
+  { id: 'duke', name: 'Big Earl Duke', tier: 2, model: 'transam', parts: { exhaust: 1, wheels: 1 }, skill: 0.55, bank: 3500, color: 'blackgold',
     lines: ['Gold birds don\'t lose to tin cans, son.', 'This bird eats imports for breakfast.'] },
-  { id: 'roxanne', name: 'Roxanne Redline', tier: 3, model: 'camaro', parts: { engine: 1, induction: 1, exhaust: 1, tires: 2 }, skill: 0.7, bank: 5000, color: 'teal',
+  { id: 'roxanne', name: 'Roxanne Redline', tier: 3, model: 'camaro', parts: { engine: 1, induction: 1, exhaust: 1, tires: 2, kit: 2, suspension: 1 }, skill: 0.7, bank: 5000, color: 'teal',
     lines: ['My hair is bigger than your horsepower.', 'Hope you brought cab fare home.'] },
-  { id: 'vinnie', name: 'Vinnie Vapor', tier: 3, model: 'mustang', parts: { engine: 2, induction: 1, exhaust: 2, tires: 2, trans: 1 }, skill: 0.72, bank: 6000, color: 'red',
+  { id: 'vinnie', name: 'Vinnie Vapor', tier: 3, model: 'mustang', parts: { engine: 2, induction: 1, exhaust: 2, tires: 2, trans: 1, hood: 2, wheels: 3 }, skill: 0.72, bank: 6000, color: 'red',
     lines: ['Five-oh, baby. Five. Oh.', 'I got more pony than a carousel.'] },
-  { id: 'nikki', name: 'Nikki Nightshift', tier: 3, model: 'delorean', parts: { engine: 2, induction: 2, tires: 2, trans: 1 }, skill: 0.75, bank: 6500, color: 'steel',
+  { id: 'nikki', name: 'Nikki Nightshift', tier: 3, model: 'delorean', parts: { engine: 2, induction: 2, tires: 2, trans: 1, wheels: 2, suspension: 3 }, skill: 0.75, bank: 6500, color: 'steel',
     lines: ['Stainless steel and a turbo. Don\'t blink.', 'Doors go up, you go down.'] },
-  { id: 'tony', name: 'Turbo Tony Castellano', tier: 4, model: 'gnx', parts: { engine: 2, induction: 1, exhaust: 2, tires: 3, trans: 1 }, skill: 0.82, bank: 12000, color: 'black',
+  { id: 'tony', name: 'Turbo Tony Castellano', tier: 4, model: 'gnx', parts: { engine: 2, induction: 1, exhaust: 2, tires: 3, trans: 1, kit: 3, suspension: 3 }, skill: 0.82, bank: 12000, color: 'black',
     lines: ['All black, all boost, all business.', 'Spool up, shut up, line up.'] },
-  { id: 'helga', name: 'Helga von Boost', tier: 4, model: 'p930', parts: { engine: 1, exhaust: 2, tires: 3, nitrous: 1 }, skill: 0.85, bank: 15000, color: 'guards',
+  { id: 'helga', name: 'Helga von Boost', tier: 4, model: 'p930', parts: { engine: 1, exhaust: 2, tires: 3, nitrous: 1, kit: 3 }, skill: 0.85, bank: 15000, color: 'guards',
     lines: ['The whale tail is not for decoration.', 'Today you learn what turbo lag feels like.'] },
-  { id: 'rico', name: 'Rico Sterling', tier: 4, model: 'testarossa', parts: { exhaust: 2, tires: 2 }, skill: 0.8, bank: 20000, color: 'white',
+  { id: 'rico', name: 'Rico Sterling', tier: 4, model: 'testarossa', parts: { exhaust: 2, tires: 2, wheels: 1 }, skill: 0.8, bank: 20000, color: 'white',
     lines: ['Pastel suit, no socks, twelve cylinders.', 'Miami called. It wants its loser back.'] },
-  { id: 'king', name: 'THE MIDNIGHT KING', tier: 5, model: 'countach', parts: { engine: 2, exhaust: 2, tires: 2, trans: 1 }, skill: 0.92, bank: 50000, color: 'grape', boss: true,
+  { id: 'king', name: 'THE MIDNIGHT KING', tier: 5, model: 'countach', parts: { engine: 2, exhaust: 2, tires: 2, trans: 1, aero: 3, kit: 2 }, skill: 0.92, bank: 50000, color: 'grape', boss: true,
     lines: ['Nobody has taken my crown. Nobody ever will.', 'Race for pinks or don\'t waste my night.'] },
 ];
 

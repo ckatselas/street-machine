@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────
 //  Drivetrain + drag-race simulation (shared by player and AI)
 // ─────────────────────────────────────────────────────────────
-import { MODELS, PARTS, PART_KEYS } from './data.js';
+import { MODELS, PARTS, PART_KEYS, MOD_KEYS } from './data.js';
 
 const G = 9.81;
 const WHEEL_R = 0.32;
@@ -15,6 +15,17 @@ const tier = (car, k) => PARTS[k].tiers[car.parts?.[k] || 0];
 export function buildSpec(car) {
   const m = MODELS[car.model];
   let hpMul = 1, rev = 0, peakAdd = 0, lag = !!m.turbo;
+  // mods: bodywork & chassis
+  let cdaMul = 1, cl = 0, gripMul = 1, kgAdd = 0, axleAdd = 0;
+  for (const k of MOD_KEYS) {
+    const t = tier(car, k);
+    if (t.cda) cdaMul *= t.cda;
+    if (t.cl) cl += t.cl;
+    if (t.gripMul) gripMul *= t.gripMul;
+    if (t.kgAdd) kgAdd += t.kgAdd;
+    if (t.axle) axleAdd += t.axle;
+    if (t.hp) hpMul *= t.hp;
+  }
   for (const k of ['engine', 'induction', 'exhaust']) {
     const t = tier(car, k);
     if (t.hp) hpMul *= t.hp;
@@ -40,12 +51,14 @@ export function buildSpec(car) {
     hp,
     peak: m.peak + peakAdd,
     redline: m.redline + rev,
-    kg: m.kg * (wt.kg || 1) + 80, // + driver
+    kg: m.kg * (wt.kg || 1) + 80 + kgAdd, // + driver
     gears,
     final: m.final,
     drive: m.drive,
-    cda: m.cda,
-    grip: tires.grip,
+    cda: m.cda * cdaMul,
+    cl: (m.cl || 0) + cl,
+    axleAdd,
+    grip: tires.grip * gripMul,
     shiftTime: trans.shift,
     nosHp: nos.nos || 0,
     nosDur: nos.dur || 0,
@@ -161,8 +174,10 @@ export function step(r, dt, raceT, dist) {
     }
 
     // traction limit on the driven axle (RWD gets weight transfer)
-    const axle = s.drive === 'FWD' ? 0.52 : 0.68;
-    const maxF = s.grip * s.kg * G * axle;
+    // downforce adds load on the driven axle at speed
+    const axle = (s.drive === 'FWD' ? 0.52 : 0.68) + (s.drive === 'FWD' ? 0 : s.axleAdd);
+    const down = 0.5 * 1.2 * s.cl * r.v * r.v * (s.drive === 'FWD' ? 0.35 : 0.8);
+    const maxF = s.grip * (s.kg * G * axle + down);
     if (drive > maxF) {
       r.spinning = true;
       drive = maxF * 0.82;

@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────
 //  Save game, economy, classifieds, diner line-up
 // ─────────────────────────────────────────────────────────────
-import { MODELS, PARTS, PART_KEYS, RIVALS, QUARTER, stockParts } from './data.js';
+import { MODELS, PARTS, PART_KEYS, RIVALS, QUARTER, stockParts, stockOwned, SELL_RATE } from './data.js';
 import { buildSpec, estimate } from './physics.js';
 
 const KEY = 'street-machine-save-v1';
@@ -17,7 +17,7 @@ export function newGame() {
     losses: 0,
     beaten: [],
     kingBeaten: false,
-    cars: [{ id: id(), model: 'nova', color: 'rust', condition: 0.72, parts: stockParts() }],
+    cars: [{ id: id(), model: 'nova', color: 'rust', condition: 0.72, parts: stockParts(), owned: stockOwned() }],
     active: 0,
     classifieds: [],
     diner: [],
@@ -37,7 +37,9 @@ export function load() {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
     const g = JSON.parse(raw);
-    return g && g.cars ? g : null;
+    if (!g || !g.cars) return null;
+    g.cars.forEach(migrateCar);
+    return g;
   } catch (e) { return null; }
 }
 export function save(g) {
@@ -47,9 +49,36 @@ export function wipe() { try { localStorage.removeItem(KEY); } catch (e) { /* ig
 
 export const activeCar = (g) => g.cars.find((c) => c.id === g.active) || null;
 
+// Older saves only knew the installed tier. Fill in new part slots and the owned-parts inventory.
+export function migrateCar(car) {
+  car.parts = { ...stockParts(), ...(car.parts || {}) };
+  if (!car.owned) car.owned = {};
+  for (const k of PART_KEYS) {
+    const set = new Set([0, ...(car.owned[k] || []), car.parts[k] || 0]);
+    car.owned[k] = [...set].sort((a, b) => a - b);
+  }
+  return car;
+}
+
+// ── parts inventory ──
+export const ownsPart = (car, k, i) => i === 0 || (car.owned?.[k] || []).includes(i);
+export const partSellPrice = (k, i) => Math.round((PARTS[k].tiers[i].price || 0) * SELL_RATE);
+export function buyPart(car, k, i) {
+  if (!car.owned[k].includes(i)) car.owned[k] = [...car.owned[k], i].sort((a, b) => a - b);
+  car.parts[k] = i;
+}
+export function installPart(car, k, i) { if (ownsPart(car, k, i)) car.parts[k] = i; }
+// Sell an owned part. If it was fitted, fall back to the best other part you own.
+export function sellPart(car, k, i) {
+  if (i === 0 || !ownsPart(car, k, i)) return 0;
+  car.owned[k] = car.owned[k].filter((x) => x !== i);
+  if (car.parts[k] === i) car.parts[k] = Math.max(...car.owned[k]);
+  return partSellPrice(k, i);
+}
+
 // ── value ──
 export function partsValue(car) {
-  return PART_KEYS.reduce((s, k) => s + (PARTS[k].tiers[car.parts[k] || 0].price || 0), 0);
+  return PART_KEYS.reduce((s, k) => s + (car.owned?.[k] || [car.parts[k] || 0]).reduce((a, i) => a + (PARTS[k].tiers[i].price || 0), 0), 0);
 }
 export function carValue(car) {
   const m = MODELS[car.model];
@@ -122,7 +151,7 @@ export function nextDay(g) {
 }
 
 export function rivalCar(r) {
-  return { id: 'rv-' + r.id, model: r.model, color: r.color, condition: 1, parts: { ...stockParts(), ...r.parts } };
+  return migrateCar({ id: 'rv-' + r.id, model: r.model, color: r.color, condition: 1, parts: { ...stockParts(), ...r.parts } });
 }
 
 export function betOptions(g, r) {
