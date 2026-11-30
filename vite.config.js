@@ -7,5 +7,10 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 export default defineConfig(({ mode }) => ({
   base: './',
   plugins: mode === 'single' ? [react(), viteSingleFile()] : [react()],
-  build: { target: 'es2019' },
+  build: {
+    target: 'es2019',
+    // the full build ships the game (index.html) and the car catalog (catalog.html);
+    // the single-file preview build is the game only
+    rollupOptions: mode === 'single' ? {} : { input: { main: 'index.html', catalog: 'catalog.html' } },
+  },
 }));

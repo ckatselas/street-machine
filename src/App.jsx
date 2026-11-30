@@ -113,6 +113,7 @@ export default function App() {
               onNew();
             }}>{armed === 'new' ? 'WIPE SAVE? TAP AGAIN' : 'NEW GAME'}</button>
           <p className="hint blink">TAP TO START · SOUND ON</p>
+          <a className="catalog-link" href="./catalog.html">🚗 CAR CATALOG</a>
           <p className="fine">Tip: on iPhone, Share → Add to Home Screen to play full screen.</p>
         </div>
       </div>
@@ -228,6 +229,7 @@ export default function App() {
         <p>Hold <b>GAS</b> on the line to rev. Launch too high and you'll light up the tyres. Tap <b>SHIFT</b> when the light flashes. Hit <b>N₂O</b> once you're rolling.</p>
         <p>Keyboard: ↑/Space gas · → shift · N nitrous.</p>
         <p>Record: {g.wins}W – {g.losses}L · Rep {g.rep}</p>
+        <p><a className="catalog-link inline" href="./catalog.html">Open the car catalog ▶</a></p>
       </div>
       <button className="btn danger" onClick={() => twoTap('reset', () => { wipe(); setG(newGame()); go('hub'); })}>{armed === 'reset' ? 'SURE? TAP AGAIN' : 'RESET SAVE'}</button>
     </>);

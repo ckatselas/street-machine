@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#120022" />
+    <meta name="description" content="Street Machine car catalog: every car in the game with its side and rear sprites and stock specs." />
+    <link rel="icon" type="image/png" href="./icon-180.png" />
+    <title>Street Machine Car Catalog</title>
+  </head>
+  <body>
+    <section class="band hero">
+      <h1>STREET <span>MACHINE</span><br />CAR CATALOG</h1>
+      <p class="lede">Every car in the game, shown as it appears in it, with its stock specs. Drag times are what each car runs in the game, fully repaired, on stock parts, with perfect shifts.</p>
+      <a class="back" href="./">◀ PLAY THE GAME</a>
+    </section>
+    <nav class="bar" aria-label="Sort cars">
+      <b>SORT</b>
+      <button data-sort="year" aria-pressed="true">Year</button>
+      <button data-sort="price">Price</button>
+      <button data-sort="hp">Power</button>
+      <button data-sort="q">Quickest ¼</button>
+    </nav>
+    <main class="band"><div class="grid" id="grid"></div></main>
+    <section class="band" style="padding-top:0">
+      <p class="note">Prices are the base price for a car in perfect condition. In the classifieds a car sells for less depending on its condition, and the price varies a little from ad to ad. All cars start on the same stock tyres, so they corner at the same speed in road races until you upgrade the tyres or add grip and downforce mods.</p>
+    </section>
+    <script type="module" src="/src/catalog.js"></script>
+  </body>
+</html>

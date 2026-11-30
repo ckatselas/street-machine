@@ -1,0 +1,44 @@
+
+/* VOICE: the game's own world — a glossy 1985 dealer brochure for a neon street-racing scene
+   IDEA: a showroom catalog page per car, pixel sprites on a lit turntable strip
+   PICTURE: each car's in-game side + rear sprites, large and crisp
+   COLOUR and TYPE: night purple ground, hot pink + cyan neon accents, each car's paint as its card edge; Press Start 2P headings, Space Mono body
+   LAYOUT: title band, sort bar, one card per car in a responsive grid */
+:root{color-scheme:dark;--bg:#120022;--panel:#1a0636;--ink:#f4e9ff;--dim:#b9a3e0;--pink:#ff2fd0;--cyan:#00e5ff;--yellow:#fff36b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Space Mono",ui-monospace,monospace;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.hero{background:linear-gradient(#0b0020 0 30%,#2d0a5c 55%,#a3227f 72%,#ff5a5f 80%,#1b0538 80.5%);position:relative;overflow:hidden;padding-bottom:clamp(40px,6vw,80px)}
+.hero::after{content:"";position:absolute;left:-20%;right:-20%;bottom:0;height:22%;background-image:linear-gradient(var(--pink) 2px,transparent 2px),linear-gradient(90deg,var(--pink) 2px,transparent 2px);background-size:36px 36px;transform:perspective(160px) rotateX(50deg);transform-origin:top;opacity:.7}
+h1{font:400 clamp(26px,6vw,48px)/1.15 "Press Start 2P",monospace;margin:0;color:var(--cyan);text-shadow:3px 3px 0 #000,0 0 18px var(--cyan);text-wrap:balance;position:relative;z-index:1}
+h1 span{color:var(--pink);text-shadow:3px 3px 0 #000,0 0 18px var(--pink)}
+.lede{max-width:62ch;margin:18px 0 0;color:var(--ink);position:relative;z-index:1}
+.bar{position:sticky;top:0;z-index:5;background:rgba(18,0,34,.94);backdrop-filter:blur(6px);border-bottom:2px solid var(--pink);display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px max(5vw,16px)}
+.bar b{font:400 10px "Press Start 2P",monospace;color:var(--dim);margin-right:4px}
+.bar button{font:400 10px "Press Start 2P",monospace;color:var(--ink);background:var(--panel);border:2px solid #3a1a6a;padding:12px 12px;min-height:44px;cursor:pointer}
+.bar button[aria-pressed=true]{border-color:var(--cyan);color:var(--cyan);box-shadow:0 0 10px rgba(0,229,255,.4)}
+.bar button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:22px;max-width:1240px;margin:0 auto}
+.car{background:var(--panel);border:2px solid #3a1a6a;border-top:6px solid var(--paint);box-shadow:5px 5px 0 #000;display:flex;flex-direction:column}
+.car header{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:16px 16px 0}
+.car h2{font:400 13px/1.5 "Press Start 2P",monospace;margin:0;color:var(--yellow);flex:1 1 240px}
+.yr{font:400 11px "Press Start 2P",monospace;color:var(--pink)}
+.price{font-weight:700;color:#3dff6e;white-space:nowrap}
+.pics{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px;align-items:end;margin:14px 16px 0;padding:16px 12px 10px;background:linear-gradient(#20093f,#140028);border-bottom:3px solid var(--pink);position:relative}
+.pics::before{content:"";position:absolute;left:0;right:0;bottom:6px;height:2px;background:var(--cyan);opacity:.35}
+figure{margin:0;text-align:center}
+figure img{width:100%;height:auto;image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+figure.rear img{max-width:192px;margin:0 auto}
+figcaption{font:400 8px "Press Start 2P",monospace;color:var(--dim);margin-top:8px}
+.blurb{margin:14px 16px 0;color:var(--dim);font-size:15px}
+.specs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;margin:14px 16px 16px;background:#3a1a6a;border:1px solid #3a1a6a}
+.specs div{background:#120028;padding:8px 10px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.specs dt{color:var(--dim);font-size:13px}
+.specs dd{margin:0;font-weight:700;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.specs .hl dd{color:var(--cyan)}
+.note{max-width:1240px;margin:0 auto;color:var(--dim);font-size:14px}
+@media(max-width:600px){.specs{grid-template-columns:1fr}.pics{grid-template-columns:1fr}figure.rear img{max-width:160px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.back{display:inline-block;margin-top:22px;position:relative;z-index:1;font:400 11px "Press Start 2P",monospace;color:#12001f;background:var(--pink);padding:14px 16px;text-decoration:none;box-shadow:4px 4px 0 #000}
+.back:focus-visible{outline:2px solid var(--yellow);outline-offset:3px}
