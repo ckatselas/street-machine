@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MODELS, PARTS, PART_KEYS, RIVALS, QUARTER, HALF, PAINTS, PAINT_PRICE, stockParts } from './game/data.js';
 import { newGame, load, save, wipe, activeCar, carValue, repairCost, carET, refreshDay, nextDay, rivalCar, betOptions } from './game/store.js';
 import { buildSpec, MPH } from './game/physics.js';
@@ -38,6 +38,9 @@ export default function App() {
   const [challenge, setChallenge] = useState(null); // { rival, stake, pinks, dist }
   const [result, setResult] = useState(null);
   const [partCat, setPartCat] = useState('engine');
+  const [armed, setArmed] = useState(null); // two-tap confirm (no native dialogs)
+  useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(null), 3000); return () => clearTimeout(t); }, [armed]);
+  const twoTap = (key, fn) => { if (armed === key) { setArmed(null); fn(); } else { setArmed(key); Sfx.click(); } };
 
   // persist on every change
   useEffect(() => { if (g) save(g); }, [g]);
@@ -76,7 +79,7 @@ export default function App() {
         </div>
         <div className="title-menu">
           {g && <button className="btn big" onClick={() => start(false)}>CONTINUE</button>}
-          <button className={'btn big' + (g ? ' alt' : '')} onClick={() => { if (g && !confirm('Start over? Your garage will be wiped.')) return; start(true); }}>NEW GAME</button>
+          <button className={'btn big' + (g ? ' alt' : '')} onClick={() => (g ? twoTap('new', () => start(true)) : start(true))}>{armed === 'new' ? 'WIPE SAVE? TAP AGAIN' : 'NEW GAME'}</button>
           <p className="hint blink">TAP TO START · SOUND ON</p>
           <p className="fine">Tip: on iPhone, Share → Add to Home Screen to play full screen.</p>
         </div>
@@ -190,7 +193,7 @@ export default function App() {
         <p>Keyboard: ↑/Space gas · → shift · N nitrous.</p>
         <p>Record: {g.wins}W – {g.losses}L · Rep {g.rep}</p>
       </div>
-      <button className="btn danger" onClick={() => { if (confirm('Wipe your save and start over?')) { wipe(); setG(newGame()); go('hub'); } }}>RESET SAVE</button>
+      <button className="btn danger" onClick={() => twoTap('reset', () => { wipe(); setG(newGame()); go('hub'); })}>{armed === 'reset' ? 'SURE? TAP AGAIN' : 'RESET SAVE'}</button>
     </>);
   }
 
@@ -232,12 +235,11 @@ export default function App() {
               Sfx.buy(); update((n) => { n.money -= c; activeCar(n).condition = 1; }); say('Good as new!');
             }}>REPAIR {car.condition < 1 ? money(repairCost(car)) : ''}</button>
             <button className="btn alt" onClick={() => go('paint')}>PAINT</button>
-            <button className="btn danger" onClick={() => {
-              if (g.cars.length === 1 && !confirm('This is your only car. Sell it anyway?')) return;
+            <button className="btn danger" onClick={() => twoTap('sell', () => {
               const v = carValue(car);
               Sfx.cash(); update((n) => { n.money += v; n.cars = n.cars.filter((c) => c.id !== car.id); n.active = n.cars[0]?.id || null; });
               say(`Sold for ${money(v)}.`);
-            }}>SELL {money(carValue(car))}</button>
+            })}>{armed === 'sell' ? 'SURE? TAP AGAIN' : `SELL ${money(carValue(car))}`}</button>
           </div>
         </div>
       </>}
