@@ -3,6 +3,7 @@
 // ─────────────────────────────────────────────────────────────
 import { MODELS, PARTS, PART_KEYS, RIVALS, QUARTER, HALF, stockParts, stockOwned, SELL_RATE } from './data.js';
 import { buildSpec, estimate, simDrag } from './physics.js';
+import { simRoad } from './sim.js';
 import { wearOf } from './wear.js';
 
 const KEY = 'street-machine-save-v1';
@@ -171,7 +172,9 @@ export function makeSideBets(g) {
     if (bets.length >= 3) break;
     if (bets.some((x) => [x.a, x.b].includes(p.a.id) || [x.a, x.b].includes(p.b.id))) continue;
     const [a, b] = Math.random() < 0.5 ? [p.a, p.b] : [p.b, p.a];
-    bets.push({ id: id(), a: a.id, b: b.id, dist: Math.random() < 0.7 ? QUARTER : HALF });
+    // the last matchup of the day is often a high-stakes road race
+    const road = bets.length === 2 ? Math.random() < 0.7 : Math.random() < 0.15;
+    bets.push({ id: id(), a: a.id, b: b.id, dist: Math.random() < 0.7 ? QUARTER : HALF, mode: road ? 'road' : 'drag' });
   }
   g.sideBets = bets;
 }
@@ -190,8 +193,9 @@ export function matchOdds(bet, rivalById) {
   if (oddsCache.has(bet.id)) return oddsCache.get(bet.id);
   const A = rivalById(bet.a), B = rivalById(bet.b);
   const sA = buildSpec(rivalCar(A)), sB = buildSpec(rivalCar(B));
-  const N = 80; let winsA = 0;
-  for (let i = 0; i < N; i++) if (simDrag(sA, sB, A.skill, B.skill, bet.dist)) winsA++;
+  const road = bet.mode === 'road';
+  const N = road ? 40 : 80; let winsA = 0;
+  for (let i = 0; i < N; i++) if (road ? simRoad(sA, sB, A.skill, B.skill) : simDrag(sA, sB, A.skill, B.skill, bet.dist)) winsA++;
   const pA = Math.min(0.94, Math.max(0.06, (winsA + 1) / (N + 2)));
   const price = (p) => Math.max(1.05, Math.round((0.92 / p) * 20) / 20);
   const out = { pA, a: price(pA), b: price(1 - pA) };

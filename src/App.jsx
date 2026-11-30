@@ -127,7 +127,7 @@ export default function App() {
   if (screen === 'watch' && wager) {
     const A = rivalById(wager.bet.a), B = rivalById(wager.bet.b);
     return (
-      <Race car={rivalCar(A)} rival={B} rivalCar={rivalCar(B)} dist={wager.bet.dist} units={g.units} autoShift={false}
+      <Race car={rivalCar(A)} rival={B} rivalCar={rivalCar(B)} dist={wager.bet.dist} mode={wager.bet.mode || 'drag'} units={g.units} autoShift={false}
         spectate={{ nameA: A.name, nameB: B.name, skillA: A.skill, bet: wager }}
         onDone={(res) => {
           const winner = res.won ? 'a' : 'b';
@@ -510,9 +510,9 @@ export default function App() {
           {(g.sideBets || []).map((bet) => {
             const A = rivalById(bet.a), B = rivalById(bet.b), o = matchOdds(bet, rivalById);
             return (
-              <button key={bet.id} className="sidebet" onClick={() => { Sfx.click(); setWager({ bet, pick: o.pA >= 0.5 ? 'a' : 'b', stake: Math.min(200, Math.max(50, Math.floor(g.money / 50) * 50)), odds: o.pA >= 0.5 ? o.a : o.b }); setScreen('sidebet'); }}>
+              <button key={bet.id} className={'sidebet' + (bet.mode === 'road' ? ' road' : '')} onClick={() => { Sfx.click(); const road = bet.mode === 'road'; setWager({ bet, pick: o.pA >= 0.5 ? 'a' : 'b', stake: road ? (g.money >= 1000 ? 1000 : 250) : Math.min(200, Math.max(50, Math.floor(g.money / 50) * 50)), odds: o.pA >= 0.5 ? o.a : o.b }); setScreen('sidebet'); }}>
                 <div className="sb-side"><CarPic car={rivalCar(A)} /><b>{A.name.split(' ')[0]}</b><span className="odds cy">{o.a.toFixed(2)}</span></div>
-                <div className="sb-mid"><span>VS</span><small>{bet.dist === QUARTER ? '¼ MILE' : '½ MILE'}</small></div>
+                <div className="sb-mid"><span>VS</span><small>{bet.mode === 'road' ? 'ROAD RACE' : bet.dist === QUARTER ? '¼ MILE' : '½ MILE'}</small>{bet.mode === 'road' && <small className="hs">HIGH STAKES</small>}</div>
                 <div className="sb-side"><CarPic car={rivalCar(B)} /><b>{B.name.split(' ')[0]}</b><span className="odds pk">{o.b.toFixed(2)}</span></div>
               </button>
             );
@@ -527,10 +527,11 @@ export default function App() {
   if (screen === 'sidebet' && wager) {
     const A = rivalById(wager.bet.a), B = rivalById(wager.bet.b), o = matchOdds(wager.bet, rivalById);
     const pick = (p) => { Sfx.click(); setWager((w) => ({ ...w, pick: p, odds: p === 'a' ? o.a : o.b })); };
-    const stakes = [50, 100, 250, 500, 1000, 2500, 5000].filter((v) => v <= g.money);
+    const roadBet = wager.bet.mode === 'road';
+    const stakes = (roadBet ? [250, 500, 1000, 2500, 5000, 10000, 25000] : [50, 100, 250, 500, 1000, 2500, 5000]).filter((v) => v <= g.money);
     const scene = <SceneView scene="startline" data={{ car: rivalCar(A), rival: rivalCar(B) }} />;
     return wrap('SIDE BET', <>
-      <p className="center fine">{wager.bet.dist === QUARTER ? 'Quarter mile' : 'Half mile'} · odds are what you get back per $1, including your stake</p>
+      <p className="center fine">{roadBet ? 'Road race · 1.5 miles of bends · high stakes, and either driver could wipe out' : wager.bet.dist === QUARTER ? 'Quarter mile' : 'Half mile'} · odds are what you get back per $1, including your stake</p>
       <div className="pick">
         {[['a', A, o.a, o.pA], ['b', B, o.b, 1 - o.pA]].map(([k, r, odd, p]) => (
           <button key={k} className={'pick-card' + (wager.pick === k ? ' on' : '') + (k === 'a' ? ' cyan' : ' pink')} onClick={() => pick(k)}>
@@ -546,7 +547,7 @@ export default function App() {
       <div className="seg wrap">
         {stakes.map((v) => <button key={v} className={wager.stake === v ? 'on' : ''} onClick={() => { Sfx.click(); setWager((w) => ({ ...w, stake: v })); }}>{money(v)}</button>)}
       </div>
-      {!stakes.length && <p className="bad center">You need at least $50 to bet.</p>}
+      {!stakes.length && <p className="bad center">You need at least {roadBet ? '$250' : '$50'} to bet on this one.</p>}
       <p className="center">Win pays <b className="hl">{money(wager.stake * wager.odds)}</b> ({money(wager.stake * wager.odds - wager.stake)} profit)</p>
       <button className="btn big go" disabled={!stakes.length || wager.stake > g.money} onClick={() => {
         Audio.unlock(); Sfx.cash();

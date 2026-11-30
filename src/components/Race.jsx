@@ -5,6 +5,7 @@ import { EngineVoice, Sfx, Music } from '../game/audio.js';
 import { PARTS } from '../game/data.js';
 import { makeTrack, cornerSpeed } from '../game/track.js';
 import { WEAR_KEYS, failChance, FAIL_TEXT } from '../game/wear.js';
+import { aiRoadControl, npcCrashChance } from '../game/sim.js';
 
 const G = 9.81;
 const ROAD_HALF = 5.6;
@@ -50,6 +51,11 @@ export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units,
     };
     const ai = makeAi(rival.skill);
     const aiP = spectate ? makeAi(spectate.skillA) : null;
+    // spectated road races: either NPC might wipe out
+    const npcCrash = spectate && road ? [
+      [P, Math.random() < npcCrashChance(spectate.skillA) ? 5 + Math.random() * 55 : Infinity, spectate.nameA],
+      [O, Math.random() < npcCrashChance(rival.skill) ? 5 + Math.random() * 55 : Infinity, spectate.nameB],
+    ] : [];
     O.spec.hp *= ai.form;
     if (aiP) P.spec.hp *= aiP.form;
     const rend = createRenderer(canvasRef.current, car, rivalCar);
@@ -129,7 +135,13 @@ export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units,
           acc -= DT; raceT += DT;
           // ── player ──
           if (spectate) {
-            if (!P.done) aiThink(P, aiP, raceT); else P.gas = false;
+            for (const [r, at, name] of npcCrash) if (!r.done && raceT >= at) {
+              r.done = true; r.finishT = 99; r.trap = r.v; r.gas = false; r.wrecked = true;
+              msg = name.split(' ')[0].toUpperCase() + ' CRASHED!'; failMsgUntil = raceT + 2; flash = true; Sfx.crash();
+              if (r === P) crashed = true;
+            }
+            if (!P.done) { aiThink(P, aiP, raceT); if (road) { aiRoadControl(P, aiP, track, raceT); P.lat = -1.7; } }
+            else { P.gas = false; if (road) P.resist = 0.9 * P.spec.kg * G; }
           } else if (!P.done) {
             for (const f of failures) if (!f.done && raceT >= f.at) { f.done = true; breakPart(f.k); }
             P.gas = inp.gas && !P.blown;
@@ -156,10 +168,10 @@ export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units,
           if (!P.done) { P.done = true; P.finishT = 99; P.trap = P.v; }
           finishedAt = raceT;
         }
-        if (crashed && !finishedAt && raceT > crashT + 2.5) { finishedAt = raceT - 1.6; fastForwardOpp(raceT); if (!O.done) O.finishT = 99; }
+        if (crashed && !spectate && !finishedAt && raceT > crashT + 2.5) { finishedAt = raceT - 1.6; fastForwardOpp(raceT); if (!O.done) O.finishT = 99; }
         if (skipRef.current && acc > DT) acc = 0;
         if (spectate) {
-          if (P.done && O.done) { msg = (P.finishT <= O.finishT ? spectate.nameA : spectate.nameB).split(' ')[0].toUpperCase() + ' WINS'; flash = Math.floor(raceT * 6) % 2 === 0; }
+          if (P.done && O.done && raceT > failMsgUntil) { msg = (P.finishT <= O.finishT ? spectate.nameA : spectate.nameB).split(' ')[0].toUpperCase() + ' WINS'; flash = Math.floor(raceT * 6) % 2 === 0; }
         } else if (!crashed) {
           if (P.done && !msg) msg = P.finishT < (O.finishT || 999) ? 'YOU WIN!' : O.done ? 'BEATEN!' : 'FINISH!';
           if (P.done && O.done) { msg = P.finishT <= O.finishT ? 'YOU WIN!' : 'BEATEN!'; flash = Math.floor(raceT * 6) % 2 === 0; }
