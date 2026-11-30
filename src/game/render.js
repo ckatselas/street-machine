@@ -247,6 +247,7 @@ export function createRenderer(canvas, playerCar, oppCar) {
         g.globalAlpha = 1;
       }
       const r = drawCar(g, ps, pLat, CAM_BACK, shake || P.offroad || crashed, P.nosOn, P.spinning, t);
+      if (P.blown && Math.random() < 0.8) smoke.push({ x: r.x + r.w * (0.3 + Math.random() * 0.4), y: r.y + r.h * 0.2, r: 3, a: 0.9, dark: true });
       if ((P.spinning || P.sliding) && Math.random() < 0.9) {
         smoke.push({ x: r.x + r.w * 0.15, y: r.y + r.h - 3, r: 2, a: 0.8 });
         smoke.push({ x: r.x + r.w * 0.85, y: r.y + r.h - 3, r: 2, a: 0.8 });
@@ -275,7 +276,7 @@ export function createRenderer(canvas, playerCar, oppCar) {
       const s = smoke[i];
       s.r += 0.6; s.y += 0.6; s.x += (Math.random() - 0.5) * 1.5; s.a -= 0.025;
       if (s.a <= 0) { smoke.splice(i, 1); continue; }
-      g.fillStyle = `rgba(220,210,240,${s.a})`;
+      g.fillStyle = s.dark ? `rgba(60,50,70,${s.a})` : `rgba(220,210,240,${s.a})`;
       const r = Math.round(s.r);
       g.fillRect(Math.round(s.x - r), Math.round(s.y - r), r * 2, r * 2);
     }

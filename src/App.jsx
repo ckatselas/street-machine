@@ -6,6 +6,7 @@ import { sideSpriteURL } from './game/sprites.js';
 import { Audio, Music, Sfx } from './game/audio.js';
 import Race from './components/Race.jsx';
 import SceneView from './components/SceneView.jsx';
+import { WEAR_KEYS, LABEL, wears, wearOf, setWear, failChance, isBroken, brokenCritical, canRepair, repairCostPart, replaceCostPart, applyRaceWear, randomiseWear } from './game/wear.js';
 
 const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
 const rivalById = (id) => RIVALS.find((r) => r.id === id);
@@ -135,11 +136,13 @@ export default function App() {
           update((n) => {
             const me = activeCar(n);
             me.condition = Math.max(0.2, Math.round((me.condition - wear) * 100) / 100);
+            applyRaceWear(me, res);
             if (res.won) {
               n.wins++; n.rep += road ? r.tier * 2 : r.tier;
               if (!n.beaten.includes(r.id)) n.beaten.push(r.id);
               if (out.pinks) {
-                const won = { ...rivalCar(r), id: 'c' + Date.now().toString(36), condition: 0.9 }; // keeps all its parts + mods
+                const won = { ...rivalCar(r), id: 'c' + Date.now().toString(36), condition: 0.9, wear: {} }; // keeps all its parts + mods
+                randomiseWear(won, 0.75);
                 n.cars.push(won); out.wonCar = won;
               } else n.money += out.payout;
               if (r.boss) n.kingBeaten = true;
@@ -202,6 +205,7 @@ export default function App() {
         </tbody>
       </table>
       {r.crashed && <div className="panel cops"><p className="bad">You wiped out into the barrier.</p><p>Lost the race{r.pinks ? ' — and the car' : ` and ${money(r.stake)}`}. The car took heavy damage — get it to the garage.</p></div>}
+      {r.failed?.length > 0 && <div className="panel cops"><p className="bad">MECHANICAL FAILURE</p><p>{r.failed.map((k) => LABEL[k]).join(', ')} gave out mid-race. Repair or replace {r.failed.length > 1 ? 'them' : 'it'} in the garage.</p></div>}
       {r.limiterTime > 0.6 && <p className="warn">You bounced off the rev limiter for {r.limiterTime.toFixed(1)}s. Shift earlier — the motor took a beating.</p>}
       {r.wonCar && <div className="panel"><p>You won {r.rival.name}'s</p><CarPic car={r.wonCar} big /><p className="hl">{MODELS[r.wonCar.model].year} {MODELS[r.wonCar.model].name}</p><p className="fine">All its parts and mods come with it.</p></div>}
       {r.lostCar && <div className="panel"><p>{r.rival.name} drives off in your</p><CarPic car={r.lostCar} /><p className="bad">{MODELS[r.lostCar.model].name} — and every part on it</p></div>}
@@ -273,7 +277,36 @@ export default function App() {
         <div className="panel">
           <div className="hero-name">{MODELS[car.model].year} {MODELS[car.model].make} {MODELS[car.model].name}</div>
           <Stats car={car} units={g.units} />
-          <div className="cond">Condition {Math.round(car.condition * 100)}% <Bar v={car.condition} col={car.condition > 0.6 ? 'var(--green)' : 'var(--yellow)'} /></div>
+          <div className="cond">Body {Math.round(car.condition * 100)}% <Bar v={car.condition} col={car.condition > 0.6 ? 'var(--green)' : 'var(--yellow)'} /></div>
+          <h2 className="sub left">PARTS HEALTH</h2>
+          <div className="health">
+            {WEAR_KEYS.filter((k) => wears(car, k)).map((k) => {
+              const w = wearOf(car, k), risk = failChance(car, k), broken = isBroken(car, k);
+              const tierName = PARTS[k].tiers[car.parts[k] || 0].name;
+              return (
+                <div key={k} className={'hrow' + (broken ? ' broken' : risk ? ' risky' : '')}>
+                  <div className="hinfo">
+                    <span>{LABEL[k]} <small>{tierName}</small></span>
+                    <div className="hbar"><Bar v={w} col={w > 0.6 ? 'var(--green)' : w > 0.4 ? 'var(--yellow)' : 'var(--red)'} /><b>{broken ? 'BROKEN' : `${Math.round(w * 100)}%`}</b></div>
+                    {risk > 0 && <small className="badtxt">{Math.round(risk * 100)}% chance to fail next race</small>}
+                  </div>
+                  <div className="hbtns">
+                    {canRepair(car, k) && <button className="mini" onClick={() => {
+                      const c = repairCostPart(car, k);
+                      if (g.money < c) return say('Not enough cash for that repair.', true);
+                      Sfx.buy(); update((n) => { n.money -= c; setWear(activeCar(n), k, 0.9); }); say(`${LABEL[k]} rebuilt to 90%.`);
+                    }}>FIX {money(repairCostPart(car, k))}</button>}
+                    {w < 1 && <button className="mini alt" onClick={() => {
+                      const c = replaceCostPart(car, k);
+                      if (g.money < c) return say('Not enough cash for a new one.', true);
+                      Sfx.buy(); update((n) => { n.money -= c; setWear(activeCar(n), k, 1); }); say(`Brand-new ${LABEL[k].toLowerCase()} fitted.`);
+                    }}>NEW {money(replaceCostPart(car, k))}</button>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <p className="fine">Repairs rebuild a part to 90%. Parts under 20% are too far gone to fix and must be replaced.</p>
           <div className="parts-list">
             <div className="pl-head">PERFORMANCE</div>
             {PERF_KEYS.map((k) => <div key={k}><span>{PARTS[k].label}</span><b className={car.parts[k] ? 'hl' : ''}>{PARTS[k].tiers[car.parts[k] || 0].name}</b></div>)}
@@ -285,7 +318,7 @@ export default function App() {
               const c = repairCost(car);
               if (g.money < c) return say('Not enough cash for repairs.', true);
               Sfx.buy(); update((n) => { n.money -= c; activeCar(n).condition = 1; }); say('Good as new!');
-            }}>REPAIR {car.condition < 1 ? money(repairCost(car)) : ''}</button>
+            }}>BODY REPAIR {car.condition < 1 ? money(repairCost(car)) : ''}</button>
             <button className="btn alt" onClick={() => go('paint')}>PAINT</button>
             <button className="btn alt wide" onClick={() => go('parts')}>PARTS & MODS</button>
             <button className="btn danger" onClick={() => twoTap('sell', () => {
@@ -364,15 +397,16 @@ export default function App() {
                 <div>
                   <b>{t.name}</b>
                   <small>{i === 0 ? 'Factory' : partBlurb(catKey, t)}</small>
+                  {owned && wears({ ...car, parts: { ...car.parts, [catKey]: i } }, catKey) && <small className={wearOf(car, catKey, i) < 0.4 ? 'badtxt' : ''}>Health {Math.round(wearOf(car, catKey, i) * 100)}%</small>}
                   {!installed && (Math.abs(dq) >= 0.01 || Math.abs(dh) >= 0.01) && <small className={dq > 0 ? 'good' : 'badtxt'}>¼ {dq > 0 ? '−' : '+'}{Math.abs(dq).toFixed(2)}s · ½ {dh > 0 ? '−' : '+'}{Math.abs(dh).toFixed(2)}s</small>}
                 </div>
                 <span className={'price' + (installed ? ' hl' : '')}>{installed ? 'FITTED' : owned ? 'FIT' : money(t.price)}</span>
               </button>
               {owned && i > 0 && (
                 <button className="part-sell" onClick={() => twoTap(sellKey, () => {
-                  const v = partSellPrice(catKey, i);
+                  const v = partSellPrice(catKey, i, car);
                   Sfx.cash(); update((n) => { n.money += sellPart(activeCar(n), catKey, i); }); say(`Sold ${t.name} for ${money(v)}.`);
-                })}>{armed === sellKey ? 'SURE?' : `SELL ${money(partSellPrice(catKey, i))}`}</button>
+                })}>{armed === sellKey ? 'SURE?' : `SELL ${money(partSellPrice(catKey, i, car))}`}</button>
               )}
             </div>
           );
@@ -407,7 +441,8 @@ export default function App() {
                 Sfx.buy();
                 update((n) => {
                   n.money -= ad.price;
-                  const nc = { id: 'c' + Date.now().toString(36), model: ad.model, color: ad.color, condition: ad.condition, parts: stockParts(), owned: stockOwned() };
+                  const nc = { id: 'c' + Date.now().toString(36), model: ad.model, color: ad.color, condition: ad.condition, parts: stockParts(), owned: stockOwned(), wear: {} };
+                  randomiseWear(nc, ad.condition);
                   n.cars.push(nc); if (!n.active) n.active = nc.id;
                   n.classifieds = n.classifieds.filter((x) => x.id !== ad.id);
                   n.log.unshift(`Bought a ${m.year} ${m.name}.`);
@@ -453,7 +488,9 @@ export default function App() {
     const r = challenge.rival;
     const bets = betOptions(g, r);
     const set = (p) => { Sfx.click(); setChallenge((c) => ({ ...c, ...p })); };
-    const canRace = challenge.pinks || (challenge.stake > 0 && challenge.stake <= g.money);
+    const broken = brokenCritical(car);
+    const risks = WEAR_KEYS.map((k) => [k, failChance(car, k)]).filter(([, c]) => c > 0);
+    const canRace = !broken.length && (challenge.pinks || (challenge.stake > 0 && challenge.stake <= g.money));
     const scene = <SceneView scene="startline" data={{ car, rival: rivalCar(r) }} />;
     return wrap('THE CHALLENGE', <>
       <div className="versus">
@@ -476,6 +513,8 @@ export default function App() {
       </div>
       {!r.boss && !bets.length && !challenge.pinks && <p className="bad center">You can't cover the minimum bet. Pinks only.</p>}
       {challenge.pinks && <p className="warn">Winner takes the loser's car — with every part and mod on it. You're putting up your {MODELS[car.model].name}.</p>}
+      {broken.length > 0 && <p className="bad center">Your {broken.map((k) => LABEL[k].toLowerCase()).join(' and ')} {broken.length > 1 ? 'are' : 'is'} wrecked. Fix it in the garage before you race.</p>}
+      {risks.length > 0 && !broken.length && <p className="warn">⚠ Worn parts could fail mid-race: {risks.map(([k, c]) => `${LABEL[k]} ${Math.round(c * 100)}%`).join(' · ')}</p>}
       <button className="btn big go" disabled={!canRace} onClick={() => { Audio.unlock(); Sfx.click(); setScreen('race'); }}>LET'S RACE</button>
       <button className="btn alt" onClick={() => go('diner')}>CHICKEN OUT</button>
     </>, scene);

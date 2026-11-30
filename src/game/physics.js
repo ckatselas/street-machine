@@ -2,6 +2,7 @@
 //  Drivetrain + drag-race simulation (shared by player and AI)
 // ─────────────────────────────────────────────────────────────
 import { MODELS, PARTS, PART_KEYS, MOD_KEYS } from './data.js';
+import { wearOf } from './wear.js';
 
 const G = 9.81;
 const WHEEL_R = 0.32;
@@ -19,6 +20,7 @@ export function buildSpec(car) {
   let cdaMul = 1, cl = 0, gripMul = 1, kgAdd = 0, axleAdd = 0;
   for (const k of MOD_KEYS) {
     const t = tier(car, k);
+    if (k === 'suspension' && car.parts?.suspension && wearOf(car, 'suspension') <= 0) continue; // broken: no benefit
     if (t.cda) cdaMul *= t.cda;
     if (t.cl) cl += t.cl;
     if (t.gripMul) gripMul *= t.gripMul;
@@ -28,13 +30,17 @@ export function buildSpec(car) {
   }
   for (const k of ['engine', 'induction', 'exhaust']) {
     const t = tier(car, k);
-    if (t.hp) hpMul *= t.hp;
+    // worn performance parts deliver less of their gain; broken ones deliver none
+    const w = wearOf(car, k);
+    const keep = k === 'engine' ? 1 : w <= 0 ? 0 : 0.5 + 0.5 * w;
+    if (t.hp) hpMul *= 1 + (t.hp - 1) * keep;
     if (t.rev) rev += t.rev;
     if (t.peak) peakAdd += t.peak;
     if (t.lag) lag = true;
   }
   const cond = car.condition ?? 1;
-  const hp = m.hp * hpMul * (0.6 + 0.4 * cond);
+  const engW = wearOf(car, 'engine');
+  const hp = m.hp * hpMul * (0.6 + 0.4 * cond) * (0.86 + 0.14 * engW);
   const tires = tier(car, 'tires');
   const trans = tier(car, 'trans');
   const nos = tier(car, 'nitrous');
@@ -58,10 +64,10 @@ export function buildSpec(car) {
     cda: m.cda * cdaMul,
     cl: (m.cl || 0) + cl,
     axleAdd,
-    grip: tires.grip * gripMul,
-    shiftTime: trans.shift,
-    nosHp: nos.nos || 0,
-    nosDur: nos.dur || 0,
+    grip: tires.grip * gripMul * (0.8 + 0.2 * wearOf(car, 'tires')),
+    shiftTime: trans.shift * (1 + (1 - wearOf(car, 'trans')) * 0.8),
+    nosHp: (nos.nos || 0) * (wearOf(car, 'nitrous') <= 0 ? 0 : 0.6 + 0.4 * wearOf(car, 'nitrous')),
+    nosDur: wearOf(car, 'nitrous') <= 0 ? 0 : nos.dur || 0,
     lag,
     cyl: m.cyl,
     rotary: !!m.rotary,

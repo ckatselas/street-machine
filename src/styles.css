@@ -250,3 +250,19 @@ h2.sub { font-size: 10px; color: var(--cyan); margin: 6px 0 0; }
 
 .catalog-link { display: block; text-align: center; font-size: 9px; color: var(--cyan); text-decoration: none; padding: 12px; border: 2px solid var(--cyan); background: rgba(10,0,22,0.6); box-shadow: 3px 3px 0 #000; }
 .catalog-link.inline { display: inline; border: 0; padding: 0; box-shadow: none; background: none; text-decoration: underline; }
+
+/* parts health */
+h2.sub.left { align-self: flex-start; margin-top: 4px; }
+.health { width: 100%; display: flex; flex-direction: column; gap: 6px; }
+.hrow { display: flex; gap: 8px; align-items: center; background: #0a0016; border: 1px solid #3a1a6a; padding: 8px; text-align: left; }
+.hrow.risky { border-color: var(--orange); }
+.hrow.broken { border-color: var(--red); background: #1a0410; }
+.hinfo { flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 8px; }
+.hinfo small { color: var(--violet); font-size: 6px; }
+.hinfo small.badtxt { color: var(--orange); }
+.hbar { display: flex; align-items: center; gap: 6px; }
+.hbar b { font-size: 7px; min-width: 48px; text-align: right; }
+.hbtns { display: flex; flex-direction: column; gap: 4px; }
+.mini { font-size: 7px; padding: 8px 6px; min-height: 32px; background: var(--pink); color: #12001f; border: 0; box-shadow: 2px 2px 0 #000; white-space: nowrap; }
+.mini.alt { background: var(--cyan); }
+.mini:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 #000; }

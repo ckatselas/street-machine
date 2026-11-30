@@ -4,6 +4,7 @@ import { createRenderer, W, H } from '../game/render.js';
 import { EngineVoice, Sfx, Music } from '../game/audio.js';
 import { PARTS } from '../game/data.js';
 import { makeTrack, cornerSpeed } from '../game/track.js';
+import { WEAR_KEYS, failChance, FAIL_TEXT } from '../game/wear.js';
 
 const G = 9.81;
 const ROAD_HALF = 5.6;
@@ -27,6 +28,24 @@ export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units,
     if (road) { P.lat = -1.7; O.lat = 1.7; }
     const quantum = car.model === 'delorean' && PARTS.induction.tiers[car.parts?.induction || 0].look === 'quantum';
     let warpFlash = 0, crashed = false, crashT = 0, tooFast = false;
+    // worn parts may fail: roll once, at a random moment during the race
+    const failures = WEAR_KEYS.filter((k) => Math.random() < failChance(car, k))
+      .map((k) => ({ k, at: 1.2 + Math.random() * (road ? 45 : 8), done: false }));
+    const failed = [];
+    let spinTime = 0, shifts = 0, nosUsed = false, failMsgUntil = 0;
+    const breakPart = (k) => {
+      failed.push(k);
+      msg = FAIL_TEXT[k]; failMsgUntil = raceT + 1.8; flash = true;
+      Sfx.blow(k === 'engine' || k === 'tires');
+      const s = P.spec;
+      if (k === 'engine') { P.blown = true; P.gas = false; }
+      if (k === 'induction') { s.hp *= 0.78; s.lag = false; }
+      if (k === 'exhaust') { s.hp *= 0.95; }
+      if (k === 'tires') { s.grip *= 0.5; }
+      if (k === 'trans') { P.stuck = true; }
+      if (k === 'nitrous') { P.nosOn = false; P.nosLeft = 0; }
+      if (k === 'suspension') { s.grip *= 0.85; s.axleAdd = 0; }
+    };
     const ai = makeAi(rival.skill);
     const rend = createRenderer(canvasRef.current, car, rivalCar);
     const pv = new EngineVoice({ cyl: pSpec.cyl, rotary: pSpec.rotary, loud: pSpec.loud, pan: -0.15, vol: 0.5 });
@@ -54,7 +73,7 @@ export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units,
     const fastForwardOpp = (t0) => { let t = t0; while (!O.done && t < t0 + 240) { t += DT; oppThink(t); step(O, DT, t, finish); } };
 
     // automatic downshift for road racing (you only ever tap SHIFT to go up)
-    const autoDown = (r) => { if (r.gear > 0 && r.shiftT <= 0 && r.rpm < r.spec.peak * 0.5) r.gear--; };
+    const autoDown = (r) => { if (!r.stuck && r.gear > 0 && r.shiftT <= 0 && r.rpm < r.spec.peak * 0.5) r.gear--; };
 
     const roadPhysics = (r, steer, isPlayer) => {
       const s = r.spec;
@@ -102,10 +121,13 @@ export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units,
           acc -= DT; raceT += DT;
           // ── player ──
           if (!P.done) {
-            P.gas = inp.gas;
-            if (inp.shift) { inp.shift = false; if (shiftUp(P)) Sfx.shift(); }
-            if (inp.nos) { inp.nos = false; if (fireNos(P)) { Sfx.nos(); if (quantum) { Sfx.warp(); warpFlash = 1; } } }
-            if (autoShift && P.shiftT <= 0 && P.gear < P.spec.gears.length - 1 && P.rpm >= P.spec.shiftRpm[P.gear] * 0.97) { if (shiftUp(P)) Sfx.shift(); }
+            for (const f of failures) if (!f.done && raceT >= f.at) { f.done = true; breakPart(f.k); }
+            P.gas = inp.gas && !P.blown;
+            if (P.blown) P.resist = (P.resist || 0) + 0.12 * P.spec.kg * G;
+            if (inp.shift) { inp.shift = false; if (!P.stuck && shiftUp(P)) { Sfx.shift(); shifts++; } }
+            if (inp.nos) { inp.nos = false; if (fireNos(P)) { nosUsed = true; Sfx.nos(); if (quantum) { Sfx.warp(); warpFlash = 1; } } }
+            if (autoShift && !P.stuck && P.shiftT <= 0 && P.gear < P.spec.gears.length - 1 && P.rpm >= P.spec.shiftRpm[P.gear] * 0.97) { if (shiftUp(P)) { Sfx.shift(); shifts++; } }
+            if (P.spinning) spinTime += DT;
             if (road) { autoDown(P); roadPhysics(P, (inp.right ? 1 : 0) - (inp.left ? 1 : 0), true); }
           } else { P.gas = false; if (road) P.resist = 0.9 * P.spec.kg * G; }
           oppThink(raceT);
@@ -116,7 +138,7 @@ export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units,
           const vlim = cornerSpeed(track.maxAhead(P.x + 20, 140), P.spec.grip, P.spec.cl, P.spec.kg);
           tooFast = P.v > vlim * 1.05;
         }
-        if (phaseT > 0.8 && !crashed) msg = '';
+        if (phaseT > 0.8 && !crashed && raceT > failMsgUntil) msg = '';
         if (P.done && O.done && !finishedAt) finishedAt = raceT;
         const grace = road ? 10 : 6;
         if ((P.done || O.done) && !finishedAt && raceT > Math.min(P.finishT || 999, O.finishT || 999) + grace) {
@@ -133,7 +155,7 @@ export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units,
           reported = true;
           onDone({
             won: !crashed && P.finishT <= O.finishT,
-            crashed,
+            crashed, mode, failed, spinTime, shifts, nosUsed,
             pET: P.finishT, pTrap: P.trap, oET: O.finishT, oTrap: O.trap, limiterTime: P.limiterTime,
           });
         }

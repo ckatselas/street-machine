@@ -24,6 +24,8 @@ Made for iPhone in portrait: tap controls, safe-area aware, and installable to t
 
 You can turn on an auto gearbox in Settings.
 
+**Wear and tear:** engines, tyres, gearboxes and upgraded parts wear out as you race. Hard launches, the rev limiter and road races wear them faster. Worn parts lose performance, and below 40% health they can fail mid-race: engines blow, tyres burst and gearboxes jam. Fix parts in the garage (they rebuild to 90%), or replace them once they're under 20%.
+
 ## Run locally
 ```bash
 npm install

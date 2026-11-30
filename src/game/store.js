@@ -3,6 +3,7 @@
 // ─────────────────────────────────────────────────────────────
 import { MODELS, PARTS, PART_KEYS, RIVALS, QUARTER, stockParts, stockOwned, SELL_RATE } from './data.js';
 import { buildSpec, estimate } from './physics.js';
+import { wearOf } from './wear.js';
 
 const KEY = 'street-machine-save-v1';
 let uid = Date.now() % 100000;
@@ -55,6 +56,7 @@ export const activeCar = (g) => g.cars.find((c) => c.id === g.active) || null;
 export function migrateCar(car) {
   car.parts = { ...stockParts(), ...(car.parts || {}) };
   if (!car.owned) car.owned = {};
+  if (!car.wear) car.wear = {};
   for (const k of PART_KEYS) {
     const set = new Set([0, ...(car.owned[k] || []), car.parts[k] || 0]);
     car.owned[k] = [...set].sort((a, b) => a - b);
@@ -64,23 +66,28 @@ export function migrateCar(car) {
 
 // ── parts inventory ──
 export const ownsPart = (car, k, i) => i === 0 || (car.owned?.[k] || []).includes(i);
-export const partSellPrice = (k, i) => Math.round((PARTS[k].tiers[i].price || 0) * SELL_RATE);
+// worn parts fetch less second-hand
+export const partSellPrice = (k, i, car) => Math.round(((PARTS[k].tiers[i].price || 0) * SELL_RATE * (car ? 0.3 + 0.7 * wearOf(car, k, i) : 1)) / 5) * 5;
 export function buyPart(car, k, i) {
   if (!car.owned[k].includes(i)) car.owned[k] = [...car.owned[k], i].sort((a, b) => a - b);
   car.parts[k] = i;
+  if (!car.wear) car.wear = {};
+  car.wear[`${k}:${i}`] = 1; // brand new
 }
 export function installPart(car, k, i) { if (ownsPart(car, k, i)) car.parts[k] = i; }
 // Sell an owned part. If it was fitted, fall back to the best other part you own.
 export function sellPart(car, k, i) {
   if (i === 0 || !ownsPart(car, k, i)) return 0;
+  const price = partSellPrice(k, i, car);
   car.owned[k] = car.owned[k].filter((x) => x !== i);
+  if (car.wear) delete car.wear[`${k}:${i}`];
   if (car.parts[k] === i) car.parts[k] = Math.max(...car.owned[k]);
-  return partSellPrice(k, i);
+  return price;
 }
 
 // ── value ──
 export function partsValue(car) {
-  return PART_KEYS.reduce((s, k) => s + (car.owned?.[k] || [car.parts[k] || 0]).reduce((a, i) => a + (PARTS[k].tiers[i].price || 0), 0), 0);
+  return PART_KEYS.reduce((s, k) => s + (car.owned?.[k] || [car.parts[k] || 0]).reduce((a, i) => a + (PARTS[k].tiers[i].price || 0) * (0.3 + 0.7 * wearOf(car, k, i)), 0), 0);
 }
 export function carValue(car) {
   const m = MODELS[car.model];
