@@ -42,6 +42,15 @@ export default function App() {
   const [partGroup, setPartGroup] = useState('perf');
   const sunHeld = useRef(false); // secret: hold the sun while tapping NEW GAME
   const [sunGlow, setSunGlow] = useState(false);
+  // desktop version of the secret: hold ~ (the Backquote key) while clicking NEW GAME
+  useEffect(() => {
+    const set = (v) => { sunHeld.current = v; setSunGlow(v); };
+    const down = (e) => { if (e.code === 'Backquote' || e.key === '~' || e.key === '`') set(true); };
+    const up = (e) => { if (e.code === 'Backquote' || e.key === '~' || e.key === '`') set(false); };
+    const blur = () => set(false);
+    window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('blur', blur);
+    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur); };
+  }, []);
   const [armed, setArmed] = useState(null); // two-tap confirm (no native dialogs)
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(null), 3000); return () => clearTimeout(t); }, [armed]);
   const twoTap = (key, fn) => { if (armed === key) { setArmed(null); fn(); } else { setArmed(key); Sfx.click(); } };
