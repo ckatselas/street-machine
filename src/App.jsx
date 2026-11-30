@@ -41,10 +41,15 @@ export default function App() {
   const [partCat, setPartCat] = useState('engine');
   const [partGroup, setPartGroup] = useState('perf');
   const sunHeld = useRef(false); // secret: hold the sun while tapping NEW GAME
+  const sunUpAt = useRef(0);       // when the sun was last released (iOS can cancel a held touch)
+  const newHandled = useRef(false); // stops a touch-triggered NEW GAME firing twice
+  const sunActive = () => sunHeld.current || performance.now() - sunUpAt.current < 400;
+  const sunDown = () => { sunHeld.current = true; setSunGlow(true); };
+  const sunUp = () => { if (sunHeld.current) sunUpAt.current = performance.now(); sunHeld.current = false; setSunGlow(false); };
   const [sunGlow, setSunGlow] = useState(false);
   // desktop version of the secret: hold ~ (the Backquote key) while clicking NEW GAME
   useEffect(() => {
-    const set = (v) => { sunHeld.current = v; setSunGlow(v); };
+    const set = (v) => (v ? sunDown() : sunUp());
     const down = (e) => { if (e.code === 'Backquote' || e.key === '~' || e.key === '`') set(true); };
     const up = (e) => { if (e.code === 'Backquote' || e.key === '~' || e.key === '`') set(false); };
     const blur = () => set(false);
@@ -74,10 +79,11 @@ export default function App() {
 
   // ── TITLE ───────────────────────────────────────────────
   if (screen === 'title' || !g) {
+    const onNew = () => (g ? twoTap('new', () => start(true)) : start(true));
     const start = (fresh) => {
       Audio.unlock();
       Sfx.click();
-      const secret = sunHeld.current;
+      const secret = sunActive();
       if (fresh || !g) { wipe(); setG(newGame(secret)); }
       if ((fresh || !g) && secret) { Sfx.buy(); setTimeout(() => Sfx.warp(), 250); }
       Music.play('title');
@@ -86,10 +92,8 @@ export default function App() {
     return (
       <div className="screen title-screen">
         <div className={'sun' + (sunGlow ? ' held' : '')}
-          onPointerDown={() => { sunHeld.current = true; setSunGlow(true); }}
-          onPointerUp={() => { sunHeld.current = false; setSunGlow(false); }}
-          onPointerCancel={() => { sunHeld.current = false; setSunGlow(false); }}
-          onPointerLeave={() => { sunHeld.current = false; setSunGlow(false); }}
+          onPointerDown={sunDown} onPointerUp={sunUp} onPointerCancel={sunUp}
+          onTouchStart={sunDown} onTouchEnd={sunUp} onTouchCancel={sunUp}
           onContextMenu={(e) => e.preventDefault()} />
         <div className="grid-floor" />
         <div className="logo">
@@ -99,7 +103,15 @@ export default function App() {
         </div>
         <div className="title-menu">
           {g && <button className="btn big" onClick={() => start(false)}>CONTINUE</button>}
-          <button className={'btn big' + (g ? ' alt' : '')} onClick={() => (g ? twoTap('new', () => start(true)) : start(true))}>{armed === 'new' ? 'WIPE SAVE? TAP AGAIN' : 'NEW GAME'}</button>
+          <button className={'btn big' + (g ? ' alt' : '')}
+            onClick={() => { if (newHandled.current) return; onNew(); }}
+            onPointerUp={(e) => {
+              // iOS won't send a click for a tap while another finger is on the screen,
+              // so a touch on NEW GAME while the sun is held is handled right here.
+              if (e.pointerType !== 'touch' || !sunActive()) return;
+              newHandled.current = true; setTimeout(() => { newHandled.current = false; }, 700);
+              onNew();
+            }}>{armed === 'new' ? 'WIPE SAVE? TAP AGAIN' : 'NEW GAME'}</button>
           <p className="hint blink">TAP TO START · SOUND ON</p>
           <p className="fine">Tip: on iPhone, Share → Add to Home Screen to play full screen.</p>
         </div>
