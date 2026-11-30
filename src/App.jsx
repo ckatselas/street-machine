@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MODELS, PARTS, PART_KEYS, PERF_KEYS, MOD_KEYS, RIVALS, QUARTER, HALF, PAINTS, PAINT_PRICE, COLORS, stockParts, stockOwned } from './game/data.js';
 import { newGame, load, save, wipe, activeCar, carValue, repairCost, carET, refreshDay, nextDay, rivalCar, betOptions, ownsPart, buyPart, installPart, sellPart, partSellPrice } from './game/store.js';
 import { buildSpec, MPH } from './game/physics.js';
@@ -40,6 +40,8 @@ export default function App() {
   const [result, setResult] = useState(null);
   const [partCat, setPartCat] = useState('engine');
   const [partGroup, setPartGroup] = useState('perf');
+  const sunHeld = useRef(false); // secret: hold the sun while tapping NEW GAME
+  const [sunGlow, setSunGlow] = useState(false);
   const [armed, setArmed] = useState(null); // two-tap confirm (no native dialogs)
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(null), 3000); return () => clearTimeout(t); }, [armed]);
   const twoTap = (key, fn) => { if (armed === key) { setArmed(null); fn(); } else { setArmed(key); Sfx.click(); } };
@@ -66,13 +68,20 @@ export default function App() {
     const start = (fresh) => {
       Audio.unlock();
       Sfx.click();
-      if (fresh || !g) { wipe(); setG(newGame()); }
+      const secret = sunHeld.current;
+      if (fresh || !g) { wipe(); setG(newGame(secret)); }
+      if ((fresh || !g) && secret) { Sfx.buy(); setTimeout(() => Sfx.warp(), 250); }
       Music.play('title');
       setScreen('hub');
     };
     return (
       <div className="screen title-screen">
-        <div className="sun" />
+        <div className={'sun' + (sunGlow ? ' held' : '')}
+          onPointerDown={() => { sunHeld.current = true; setSunGlow(true); }}
+          onPointerUp={() => { sunHeld.current = false; setSunGlow(false); }}
+          onPointerCancel={() => { sunHeld.current = false; setSunGlow(false); }}
+          onPointerLeave={() => { sunHeld.current = false; setSunGlow(false); }}
+          onContextMenu={(e) => e.preventDefault()} />
         <div className="grid-floor" />
         <div className="logo">
           <div className="logo-top">STREET</div>

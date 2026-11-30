@@ -234,3 +234,8 @@ h2.sub { font-size: 10px; color: var(--cyan); margin: 6px 0 0; }
 .scene-nav:active { transform: translateY(calc(-50% + 2px)); box-shadow: 1px 1px 0 #000; }
 .scene-nav.prev { left: 6px; } .scene-nav.next { right: 6px; }
 .scene-count { position: absolute; top: 6px; right: 8px; font-size: 7px; color: var(--yellow); background: rgba(10,0,22,0.75); padding: 4px 6px; border: 1px solid var(--pink); }
+
+/* secret: the title sun can be held */
+.title-screen .sun { z-index: 3; touch-action: none; cursor: pointer; transition: filter 0.15s; }
+.title-screen .sun.held { filter: brightness(1.35) drop-shadow(0 0 12px #fff36b); }
+.title-screen .logo { pointer-events: none; }

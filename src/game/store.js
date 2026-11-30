@@ -8,7 +8,7 @@ const KEY = 'street-machine-save-v1';
 let uid = Date.now() % 100000;
 const id = () => 'c' + (uid++).toString(36);
 
-export function newGame() {
+export function newGame(secret = false) {
   const g = {
     money: 2500,
     day: 1,
@@ -17,7 +17,9 @@ export function newGame() {
     losses: 0,
     beaten: [],
     kingBeaten: false,
-    cars: [{ id: id(), model: 'nova', color: 'rust', condition: 0.72, parts: stockParts(), owned: stockOwned() }],
+    cars: [secret
+      ? { id: id(), model: 'delorean', color: 'steel', condition: 0.8, parts: stockParts(), owned: stockOwned() }
+      : { id: id(), model: 'nova', color: 'rust', condition: 0.72, parts: stockParts(), owned: stockOwned() }],
     active: 0,
     classifieds: [],
     diner: [],
@@ -25,7 +27,7 @@ export function newGame() {
     autoShift: false,
     sound: true,
     music: true,
-    log: ['Day 1. A rusty Nova, $2,500 and a dream.'],
+    log: [secret ? 'Day 1. You found the secret: a stainless DeLorean in the garage.' : 'Day 1. A rusty Nova, $2,500 and a dream.'],
   };
   g.active = g.cars[0].id;
   refreshDay(g);
