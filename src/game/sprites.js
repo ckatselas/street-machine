@@ -199,7 +199,7 @@ function drawWheel(px, cx, cy, style, dark, gold) {
 }
 
 const cache = new Map();
-const carKey = (car) => [car.model, car.color, ...['aero', 'kit', 'hood', 'wheels', 'suspension', 'tires', 'exhaust'].map((k) => car.parts?.[k] || 0)].join('|');
+const carKey = (car) => [car.model, car.color, ...['aero', 'kit', 'hood', 'wheels', 'suspension', 'tires', 'exhaust', 'induction'].map((k) => car.parts?.[k] || 0)].join('|');
 
 export function sideSprite(car) {
   const key = 's|' + carKey(car);
@@ -332,6 +332,12 @@ export function sideSprite(car) {
   }
 
   // 7 ─ spoilers (mod overrides factory)
+  if (look(car, 'induction') === 'quantum') {
+    const CY = [0, 229, 255], MG = [255, 47, 208];
+    fxs('deckLouvre').forEach((f) => { for (let lx = f.x1; lx <= f.x2; lx += 2) px.set(bx(lx), topY(lx), CY, 1); });
+    fxs('rub').forEach((f) => { for (let x = 0; x < px.w; x++) if (px.tag(x, by(f.y, x - OX)) === 1 && x % 3 !== 0) px.set(x, by(f.y, x - OX), x % 6 < 3 ? CY : MG, 1); });
+    px.rect(bx(rx0) - 1, by(16, rx0), 1, 7, CY, 4);
+  }
   const sp = look(car, 'aero') || d.stockSpoiler;
   const deckY = topY(rx0 + 4);
   const T = rx0;
@@ -403,7 +409,8 @@ export function rearSprite(car) {
   if (R.glass === 'bubble') px.poly([[rx - 2, gy2], [rx + 1, gy1], [rx + rw - 1, gy1], [rx + rw + 2, gy2]], GLASS, 2);
   else px.poly([[rx - 1, gy2], [rx + 2, gy1], [rx + rw - 2, gy1], [rx + rw + 1, gy2]], GLASS, 2);
   for (let y = gy1; y <= gy2; y++) for (let x = 0; x < W; x++) if (px.tag(x, y) === 2 && (x + y) % 11 < 2) px.set(x, y, GLASS_L, 2);
-  if (R.glass === 'louvre') for (let y = gy1 + 1; y < gy2; y += 2) px.rectOn(rx - 2, y, rw + 4, 1, p.dark, 2, 4);
+  const quantum = look(car, 'induction') === 'quantum';
+  if (R.glass === 'louvre') for (let y = gy1 + 1; y < gy2; y += 2) px.rectOn(rx - 2, y, rw + 4, 1, quantum ? [0, 229, 255] : p.dark, 2, 4);
   if (R.glass === 'hatch') px.rectOn(rx - 3, gy2 + 1, rw + 6, 1, BLACKTRIM, 1);
   px.rectOn(x0 + 6, belt + 2, w - 12, 1, p.deep, 1);
 
@@ -427,6 +434,7 @@ export function rearSprite(car) {
   if (kit === 'skirts' || kit === 'dam') px.rect(x0 + 1, bottom + 1, w - 2, 1, p.dark, 1);
   if (p.accent) px.rectOn(x0 + 1, belt + 1, w - 2, 1, p.accent, 1);
 
+  if (quantum) { px.rect(x0 + 4, belt + 1, w - 8, 2, [0, 229, 255], 4); px.rect(x0 + 4, belt + 1, w - 8, 1, [200, 255, 255], 4); px.rect(x0 + 6, belt + 3, w - 12, 1, [255, 47, 208], 4); }
   const sp = look(car, 'aero') || d.stockSpoiler;
   if (sp === 'lip') px.rect(x0 + 3, belt - 1, w - 6, 2, p.dark, 1);
   if (sp === 'duck') { px.rect(x0 + 2, belt - 2, w - 4, 3, p.body, 1); px.rect(x0 + 2, belt - 2, w - 4, 1, p.lite, 1); }

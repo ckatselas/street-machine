@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { buildSpec, newRacer, revIdle, step, shiftUp, fireNos, aiThink, makeAi } from '../game/physics.js';
 import { createRenderer, W, H } from '../game/render.js';
 import { EngineVoice, Sfx, Music } from '../game/audio.js';
+import { PARTS } from '../game/data.js';
 
 // Drag race screen. Calls onDone(result) when both cars finish.
 export default function Race({ car, rival, rivalCar, dist, units, autoShift, onDone }) {
@@ -16,6 +17,8 @@ export default function Race({ car, rival, rivalCar, dist, units, autoShift, onD
     const oSpec = buildSpec(rivalCar);
     setHasNos(pSpec.nosDur > 0);
     const P = newRacer(pSpec), O = newRacer(oSpec);
+    const quantum = car.model === 'delorean' && PARTS.induction.tiers[car.parts?.induction || 0].look === 'quantum';
+    let warpFlash = 0;
     const ai = makeAi(rival.skill);
     const rend = createRenderer(canvasRef.current, car, rivalCar);
     const pv = new EngineVoice({ cyl: pSpec.cyl, rotary: pSpec.rotary, loud: pSpec.loud, pan: -0.15, vol: 0.5 });
@@ -49,7 +52,7 @@ export default function Race({ car, rival, rivalCar, dist, units, autoShift, onD
           if (!P.done) {
             P.gas = inp.gas;
             if (inp.shift) { inp.shift = false; if (shiftUp(P)) Sfx.shift(); }
-            if (inp.nos) { inp.nos = false; if (fireNos(P)) Sfx.nos(); }
+            if (inp.nos) { inp.nos = false; if (fireNos(P)) { Sfx.nos(); if (quantum) { Sfx.warp(); warpFlash = 1; } } }
             if (autoShift && P.shiftT <= 0 && P.gear < P.spec.gears.length - 1 && P.rpm >= P.spec.shiftRpm[P.gear] * 0.97) { if (shiftUp(P)) Sfx.shift(); }
           } else P.gas = false;
           if (!O.done) aiThink(O, ai, raceT); else O.gas = false;
@@ -79,7 +82,8 @@ export default function Race({ car, rival, rivalCar, dist, units, autoShift, onD
       const gap = Math.abs(O.x - P.x);
       ov.update({ rpm: O.rpm, load: (O.gas ? 1 : 0.2) * Math.max(0.15, 1 - gap / 150), spin: O.spinning && gap < 40, nos: O.nosOn && gap < 40, limiter: O.limiter });
 
-      rend.frame({ player: P, opp: O, finish: dist, phase, tree, t: phase === 'race' ? raceT : 0, units, flash, msg });
+      warpFlash = Math.max(0, warpFlash - dt * 2.5);
+      rend.frame({ player: P, opp: O, finish: dist, phase, tree, t: phase === 'race' ? raceT : 0, units, flash, msg, quantum, warpFlash });
       raf = requestAnimationFrame(loop);
     };
     const start = () => { last = performance.now(); raf = requestAnimationFrame(loop); };

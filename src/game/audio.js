@@ -53,6 +53,7 @@ export const Sfx = {
   green: () => tone({ f: 1240, dur: 0.45, vol: 0.2 }),
   shift: () => { burst({ dur: 0.06, vol: 0.25, freq: 3500, q: 3 }); tone({ f: 90, f2: 60, type: 'triangle', dur: 0.08, vol: 0.3 }); },
   nos: () => burst({ dur: 0.9, vol: 0.35, freq: 5000, type: 'highpass' }),
+  warp: () => { tone({ f: 110, f2: 1760, type: 'sawtooth', dur: 0.7, vol: 0.14 }); tone({ f: 220, f2: 3520, type: 'square', dur: 0.6, vol: 0.06, delay: 0.05 }); burst({ dur: 0.8, vol: 0.2, freq: 3000, q: 2 }); },
   win: () => [523, 659, 784, 1046, 784, 1046].forEach((f, i) => tone({ f, dur: 0.14, vol: 0.16, delay: i * 0.11 })),
   lose: () => [392, 370, 349, 330].forEach((f, i) => tone({ f, type: 'triangle', dur: 0.3, vol: 0.2, delay: i * 0.22 })),
   siren: () => { for (let i = 0; i < 4; i++) { tone({ f: 700, f2: 1100, type: 'sawtooth', dur: 0.35, vol: 0.09, delay: i * 0.7 }); tone({ f: 1100, f2: 700, type: 'sawtooth', dur: 0.35, vol: 0.09, delay: i * 0.7 + 0.35 }); } },

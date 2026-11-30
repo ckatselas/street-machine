@@ -160,11 +160,14 @@ export function createRenderer(canvas, playerCar, oppCar) {
   g.imageSmoothingEnabled = false;
   if (!bg) bg = buildBackground();
   const ps = rearSprite(playerCar);
+  // tinted copies of the player sprite for Quantum Overdrive afterimages
+  const tint = (col) => { const c = document.createElement('canvas'); c.width = ps.width; c.height = ps.height; const x = c.getContext('2d'); x.drawImage(ps, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height); return c; };
+  const ghosts = [tint('#00e5ff'), tint('#ff2fd0')];
   const os = rearSprite(oppCar);
   const smoke = [];
 
   function frame(state) {
-    const { player: P, opp: O, finish, phase, tree, t, units, flash, msg } = state;
+    const { player: P, opp: O, finish, phase, tree, t, units, flash, msg, quantum, warpFlash } = state;
     const camZ = P.x - CAM_BACK;
     g.drawImage(bg, 0, 0);
     drawRoad(g, camZ, finish);
@@ -188,6 +191,29 @@ export function createRenderer(canvas, playerCar, oppCar) {
     const shake = P.spinning || P.nosOn || (P.limiter && phase === 'race');
     if (oz > 1.2) objs.push({ z: oz, draw: () => drawCar(g, os, LANE_O, oz, false, O.nosOn, O.spinning, t) });
     objs.push({ z: CAM_BACK, player: true, draw: () => {
+      if (quantum && P.nosOn) {
+        // neon afterimages trailing back toward the camera
+        const p0 = proj(LANE_P, CAM_BACK);
+        const sc = (2.05 * p0.s) / 64 * 1.12, w = 64 * sc, h = 40 * sc;
+        for (let k = 4; k >= 1; k--) {
+          const grow = 1 + k * 0.14, jitter = Math.sin(t * 40 + k) * 1.5;
+          g.globalAlpha = 0.22 - k * 0.035;
+          g.drawImage(ghosts[k % 2], Math.round(p0.x - (w * grow) / 2 + jitter), Math.round(p0.y - h * grow + k * 7), w * grow, h * grow);
+        }
+        g.globalAlpha = 1;
+        // laser streaks from the tail lights, fanning to the screen edge
+        const ty = p0.y - h * 0.42;
+        for (const side of [-1, 1]) {
+          const tx = p0.x + side * w * 0.36;
+          for (let i = 0; i < 3; i++) {
+            g.strokeStyle = i === 1 ? '#ffffff' : side < 0 ? '#00e5ff' : '#ff2fd0';
+            g.globalAlpha = 0.5 + 0.4 * Math.sin(t * 30 + i * 2);
+            g.lineWidth = i === 1 ? 1 : 2;
+            g.beginPath(); g.moveTo(tx, ty + i * 2); g.lineTo(tx + side * (30 + i * 14), SCENE_H); g.stroke();
+          }
+        }
+        g.globalAlpha = 1;
+      }
       const r = drawCar(g, ps, LANE_P, CAM_BACK, shake, P.nosOn, P.spinning, t);
       if (P.spinning && Math.random() < 0.9) {
         smoke.push({ x: r.x + r.w * 0.15, y: r.y + r.h - 3, r: 2, a: 0.8 });
@@ -196,6 +222,8 @@ export function createRenderer(canvas, playerCar, oppCar) {
     } });
     objs.sort((a, b) => b.z - a.z).forEach((o) => o.draw());
 
+    // warp flash on activation
+    if (warpFlash > 0) { g.globalAlpha = Math.min(0.7, warpFlash * 0.7); g.fillStyle = '#e8ffff'; g.fillRect(0, 0, W, SCENE_H); g.globalAlpha = 1; }
     // tyre smoke
     for (let i = smoke.length - 1; i >= 0; i--) {
       const s = smoke[i];

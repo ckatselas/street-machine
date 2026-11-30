@@ -152,6 +152,7 @@ export const PARTS = {
       { name: 'Big 4-Barrel / Cold Air', price: 700, hp: 1.07 },
       { name: 'Turbo Kit', price: 4400, hp: 1.3, peak: 250, lag: true },
       { name: 'Roots Blower', price: 6800, hp: 1.36 },
+      { name: 'Quantum Overdrive', price: 9500, hp: 1.42, peak: 300, rev: 200, only: 'delorean', look: 'quantum' },
     ],
   },
   exhaust: {

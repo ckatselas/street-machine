@@ -313,6 +313,7 @@ export default function App() {
       <div className="tabs">{keys.map((k) => <button key={k} className={k === catKey ? 'on' : ''} onClick={() => { Sfx.click(); setPartCat(k); }}>{PARTS[k].label}{(car.owned?.[k]?.length || 1) > 1 ? ' •' : ''}</button>)}</div>
       <div className="list">
         {cat.tiers.map((t, i) => {
+          if (t.only && t.only !== car.model) return null;
           const owned = ownsPart(car, catKey, i);
           const installed = i === cur;
           const test = { ...car, parts: { ...car.parts, [catKey]: i } };
