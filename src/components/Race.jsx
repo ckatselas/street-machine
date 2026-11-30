@@ -3,13 +3,18 @@ import { buildSpec, newRacer, revIdle, step, shiftUp, fireNos, aiThink, makeAi }
 import { createRenderer, W, H } from '../game/render.js';
 import { EngineVoice, Sfx, Music } from '../game/audio.js';
 import { PARTS } from '../game/data.js';
+import { makeTrack, cornerSpeed } from '../game/track.js';
 
-// Drag race screen. Calls onDone(result) when both cars finish.
-export default function Race({ car, rival, rivalCar, dist, units, autoShift, onDone }) {
+const G = 9.81;
+const ROAD_HALF = 5.6;
+
+// Race screen for both drag races and road races. Calls onDone(result) at the end.
+export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units, autoShift, onDone }) {
   const canvasRef = useRef(null);
-  const input = useRef({ gas: false, shift: false, nos: false });
+  const input = useRef({ gas: false, shift: false, nos: false, left: false, right: false });
   const [hasNos, setHasNos] = useState(false);
-  const [pressed, setPressed] = useState({ gas: false, shift: false, nos: false });
+  const [pressed, setPressed] = useState({});
+  const road = mode === 'road';
 
   useEffect(() => {
     Music.stop();
@@ -17,8 +22,11 @@ export default function Race({ car, rival, rivalCar, dist, units, autoShift, onD
     const oSpec = buildSpec(rivalCar);
     setHasNos(pSpec.nosDur > 0);
     const P = newRacer(pSpec), O = newRacer(oSpec);
+    const track = road ? makeTrack() : null;
+    const finish = road ? track.length : dist;
+    if (road) { P.lat = -1.7; O.lat = 1.7; }
     const quantum = car.model === 'delorean' && PARTS.induction.tiers[car.parts?.induction || 0].look === 'quantum';
-    let warpFlash = 0;
+    let warpFlash = 0, crashed = false, crashT = 0, tooFast = false;
     const ai = makeAi(rival.skill);
     const rend = createRenderer(canvasRef.current, car, rivalCar);
     const pv = new EngineVoice({ cyl: pSpec.cyl, rotary: pSpec.rotary, loud: pSpec.loud, pan: -0.15, vol: 0.5 });
@@ -29,6 +37,49 @@ export default function Race({ car, rival, rivalCar, dist, units, autoShift, onD
     const DT = 1 / 120;
     let acc = 0;
 
+    const oppThink = (tNow) => {
+      if (!O.done) {
+        aiThink(O, ai, tNow);
+        if (road) {
+          const ahead = track.maxAhead(O.x, O.v * 1.6 + 25);
+          const vmax = cornerSpeed(ahead, O.spec.grip, O.spec.cl, O.spec.kg) * (0.88 + ai.skill * 0.1);
+          if (O.v > vmax && tNow > ai.react) O.gas = false;
+          autoDown(O);
+          roadPhysics(O, 0, false);
+          O.lat = 1.7; // the AI holds its line
+        }
+      } else { O.gas = false; if (road) O.resist = 0.9 * O.spec.kg * G; }
+    };
+    // after a crash, run the rival to the line off-screen so the time slip has their real time
+    const fastForwardOpp = (t0) => { let t = t0; while (!O.done && t < t0 + 240) { t += DT; oppThink(t); step(O, DT, t, finish); } };
+
+    // automatic downshift for road racing (you only ever tap SHIFT to go up)
+    const autoDown = (r) => { if (r.gear > 0 && r.shiftT <= 0 && r.rpm < r.spec.peak * 0.5) r.gear--; };
+
+    const roadPhysics = (r, steer, isPlayer) => {
+      const s = r.spec;
+      const k = track.curv(r.x);
+      const vlim = cornerSpeed(k, s.grip, s.cl, s.kg);
+      const over = r.v / vlim;
+      r.sliding = over > 1;
+      // corners shove the car toward the outside; past the grip limit it slides
+      let drift = -r.v * r.v * k * 0.55;
+      if (r.sliding) drift *= 1.6 + (over - 1) * 5;
+      const steerRate = Math.min(7.5, 1.5 + r.v * 0.22) * Math.min(1.25, s.grip + 0.1);
+      r.lat += (steer * steerRate + drift) * DT;
+      // braking when off the gas, plus grass drag
+      r.resist = !r.gas && r.v > 1 ? 0.5 * s.kg * G : 0;
+      r.offroad = Math.abs(r.lat) > ROAD_HALF + 0.3;
+      if (r.offroad) r.resist += 0.55 * s.kg * G;
+      if (isPlayer && Math.abs(r.lat) > ROAD_HALF + 3.2) {
+        if (r.v > 17 && !crashed) {
+          crashed = true; crashT = raceT; msg = 'CRASH!'; flash = true;
+          Sfx.crash();
+          r.done = true; r.finishT = 99; r.trap = r.v; r.gas = false;
+        } else { r.lat = Math.sign(r.lat) * (ROAD_HALF + 3.2); r.v *= 0.6; Sfx.error(); }
+      }
+    };
+
     const loop = (now) => {
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       phaseT += dt;
@@ -37,7 +88,7 @@ export default function Race({ car, rival, rivalCar, dist, units, autoShift, onD
       if (phase === 'stage') {
         P.gas = inp.gas; revIdle(P, dt);
         O.gas = Math.random() < 0.08 ? !O.gas : O.gas; revIdle(O, dt);
-        msg = phaseT < 1.2 ? 'GET READY' : 'HOLD GAS';
+        msg = phaseT < 1.2 ? (road ? 'ROAD RACE' : 'GET READY') : 'HOLD GAS';
         if (phaseT > 2.2) { phase = 'tree'; phaseT = 0; tree = 0; msg = ''; }
       } else if (phase === 'tree') {
         P.gas = inp.gas; revIdle(P, dt);
@@ -49,41 +100,51 @@ export default function Race({ car, rival, rivalCar, dist, units, autoShift, onD
         acc += dt;
         while (acc >= DT) {
           acc -= DT; raceT += DT;
+          // ── player ──
           if (!P.done) {
             P.gas = inp.gas;
             if (inp.shift) { inp.shift = false; if (shiftUp(P)) Sfx.shift(); }
             if (inp.nos) { inp.nos = false; if (fireNos(P)) { Sfx.nos(); if (quantum) { Sfx.warp(); warpFlash = 1; } } }
             if (autoShift && P.shiftT <= 0 && P.gear < P.spec.gears.length - 1 && P.rpm >= P.spec.shiftRpm[P.gear] * 0.97) { if (shiftUp(P)) Sfx.shift(); }
-          } else P.gas = false;
-          if (!O.done) aiThink(O, ai, raceT); else O.gas = false;
-          step(P, DT, raceT, dist);
-          step(O, DT, raceT, dist);
+            if (road) { autoDown(P); roadPhysics(P, (inp.right ? 1 : 0) - (inp.left ? 1 : 0), true); }
+          } else { P.gas = false; if (road) P.resist = 0.9 * P.spec.kg * G; }
+          oppThink(raceT);
+          step(P, DT, raceT, finish);
+          step(O, DT, raceT, finish);
         }
-        if (phaseT > 0.8) msg = '';
+        if (road && !crashed && !P.done) {
+          const vlim = cornerSpeed(track.maxAhead(P.x + 20, 140), P.spec.grip, P.spec.cl, P.spec.kg);
+          tooFast = P.v > vlim * 1.05;
+        }
+        if (phaseT > 0.8 && !crashed) msg = '';
         if (P.done && O.done && !finishedAt) finishedAt = raceT;
-        // safety: if one car is way behind, finish 6s after the first
-        if ((P.done || O.done) && !finishedAt && raceT > Math.min(P.finishT || 999, O.finishT || 999) + 6) {
+        const grace = road ? 10 : 6;
+        if ((P.done || O.done) && !finishedAt && raceT > Math.min(P.finishT || 999, O.finishT || 999) + grace) {
           if (!O.done) { O.done = true; O.finishT = 99; O.trap = O.v; }
           if (!P.done) { P.done = true; P.finishT = 99; P.trap = P.v; }
           finishedAt = raceT;
         }
-        if (P.done && !msg) { msg = P.finishT < (O.finishT || 999) ? 'YOU WIN!' : O.done ? 'BEATEN!' : 'FINISH!'; }
-        if (P.done && O.done) { msg = P.finishT <= O.finishT ? 'YOU WIN!' : 'BEATEN!'; flash = Math.floor(raceT * 6) % 2 === 0; }
+        if (crashed && !finishedAt && raceT > crashT + 2.5) { finishedAt = raceT - 1.6; fastForwardOpp(raceT); if (!O.done) O.finishT = 99; }
+        if (!crashed) {
+          if (P.done && !msg) msg = P.finishT < (O.finishT || 999) ? 'YOU WIN!' : O.done ? 'BEATEN!' : 'FINISH!';
+          if (P.done && O.done) { msg = P.finishT <= O.finishT ? 'YOU WIN!' : 'BEATEN!'; flash = Math.floor(raceT * 6) % 2 === 0; }
+        } else flash = Math.floor(raceT * 6) % 2 === 0;
         if (finishedAt && raceT > finishedAt + 1.6 && !reported) {
           reported = true;
           onDone({
-            won: P.finishT <= O.finishT,
+            won: !crashed && P.finishT <= O.finishT,
+            crashed,
             pET: P.finishT, pTrap: P.trap, oET: O.finishT, oTrap: O.trap, limiterTime: P.limiterTime,
           });
         }
       }
 
-      pv.update({ rpm: P.rpm, load: P.gas ? 1 : 0.2, spin: P.spinning, nos: P.nosOn, limiter: P.limiter, boost: pSpec.lag && P.gas ? Math.min(1, P.rpm / pSpec.peak) : 0 });
+      pv.update({ rpm: P.rpm, load: P.gas ? 1 : 0.2, spin: P.spinning || (road && P.sliding && P.v > 8), nos: P.nosOn, limiter: P.limiter, boost: pSpec.lag && P.gas ? Math.min(1, P.rpm / pSpec.peak) : 0 });
       const gap = Math.abs(O.x - P.x);
       ov.update({ rpm: O.rpm, load: (O.gas ? 1 : 0.2) * Math.max(0.15, 1 - gap / 150), spin: O.spinning && gap < 40, nos: O.nosOn && gap < 40, limiter: O.limiter });
 
       warpFlash = Math.max(0, warpFlash - dt * 2.5);
-      rend.frame({ player: P, opp: O, finish: dist, phase, tree, t: phase === 'race' ? raceT : 0, units, flash, msg, quantum, warpFlash });
+      rend.frame({ player: P, opp: O, finish, phase, tree, t: phase === 'race' ? raceT : 0, units, flash, msg, quantum, warpFlash, track, crashed, tooFast });
       raf = requestAnimationFrame(loop);
     };
     const start = () => { last = performance.now(); raf = requestAnimationFrame(loop); };
@@ -91,8 +152,11 @@ export default function Race({ car, rival, rivalCar, dist, units, autoShift, onD
 
     const key = (down) => (e) => {
       if (e.repeat) return;
-      if (e.code === 'ArrowUp' || e.code === 'Space') { input.current.gas = down; setPressed((p) => ({ ...p, gas: down })); e.preventDefault(); }
-      if (down && (e.code === 'ArrowRight' || e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyS')) input.current.shift = true;
+      const set = (k) => { input.current[k] = down; setPressed((p) => ({ ...p, [k]: down })); e.preventDefault(); };
+      if (e.code === 'ArrowUp' || e.code === 'Space') set('gas');
+      if (road && (e.code === 'ArrowLeft' || e.code === 'KeyA')) set('left');
+      if (road && (e.code === 'ArrowRight' || e.code === 'KeyD')) set('right');
+      if (down && ((!road && e.code === 'ArrowRight') || e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyS')) input.current.shift = true;
       if (down && e.code === 'KeyN') input.current.nos = true;
     };
     const kd = key(true), ku = key(false);
@@ -104,9 +168,10 @@ export default function Race({ car, rival, rivalCar, dist, units, autoShift, onD
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const HOLD = ['gas', 'left', 'right'];
   const hold = (name, val) => (e) => {
     e.preventDefault();
-    if (name === 'gas') input.current.gas = val;
+    if (HOLD.includes(name)) input.current[name] = val;
     else if (val) input.current[name] = true;
     setPressed((p) => ({ ...p, [name]: val }));
   };
@@ -116,22 +181,33 @@ export default function Race({ car, rival, rivalCar, dist, units, autoShift, onD
     onPointerCancel: hold(name, false),
     onContextMenu: (e) => e.preventDefault(),
   });
+  const cls = (name, base) => 'pad ' + base + (pressed[name] ? ' on' : '');
 
   return (
     <div className="race">
       <div className="race-hud-top">
         <span className="vs-you">YOU</span>
-        <span className="vs-mid">vs</span>
+        <span className="vs-mid">{road ? 'ROAD RACE' : 'vs'}</span>
         <span className="vs-them">{rival.name}</span>
       </div>
       <canvas ref={canvasRef} width={W} height={H} className="race-canvas" />
-      <div className="race-controls">
-        <button className={'pad pad-gas' + (pressed.gas ? ' on' : '')} {...bind('gas')}>GAS<small>hold</small></button>
-        <button className={'pad pad-nos' + (pressed.nos ? ' on' : '')} disabled={!hasNos} {...bind('nos')}>N₂O</button>
-        <button className={'pad pad-shift' + (pressed.shift ? ' on' : '')} {...bind('shift')}>
-          {autoShift ? 'AUTO' : 'SHIFT'}<small>{autoShift ? 'gearbox' : 'tap'}</small>
-        </button>
-      </div>
+      {road ? (
+        <div className="race-controls road">
+          <button className={cls('left', 'pad-steer l')} {...bind('left')}>◀</button>
+          <button className={cls('right', 'pad-steer r')} {...bind('right')}>▶</button>
+          <button className={cls('gas', 'pad-gas g')} {...bind('gas')}>GAS<small>lift = brake</small></button>
+          <button className={cls('shift', 'pad-shift s')} {...bind('shift')}>{autoShift ? 'AUTO' : 'SHIFT'}</button>
+          <button className={cls('nos', 'pad-nos n')} disabled={!hasNos} {...bind('nos')}>N₂O</button>
+        </div>
+      ) : (
+        <div className="race-controls">
+          <button className={cls('gas', 'pad-gas')} {...bind('gas')}>GAS<small>hold</small></button>
+          <button className={cls('nos', 'pad-nos')} disabled={!hasNos} {...bind('nos')}>N₂O</button>
+          <button className={cls('shift', 'pad-shift')} {...bind('shift')}>
+            {autoShift ? 'AUTO' : 'SHIFT'}<small>{autoShift ? 'gearbox' : 'tap'}</small>
+          </button>
+        </div>
+      )}
     </div>
   );
 }

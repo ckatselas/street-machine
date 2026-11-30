@@ -8,7 +8,11 @@ const HORIZON = 82;
 const F = 170;
 const CAM_H = 2.45;
 const CAM_BACK = 4.5;
-const CAM_X = 0;
+// camera state for the current frame (road races follow the road + the player's lateral position)
+const view = { camX: 0, track: null, s0: 0 };
+// bends are exaggerated on screen (arcade style) so they read clearly on a phone
+const CURVE_VIS = 1.9;
+const centre = (z) => (view.track ? view.track.rel(view.s0, z) * CURVE_VIS : 0);
 const LANE_P = -1.7, LANE_O = 1.7;
 const ROAD_HALF = 5.6;
 
@@ -57,13 +61,13 @@ function buildBackground() {
   return c;
 }
 
-const proj = (wx, z) => ({ x: W / 2 + ((wx - CAM_X) * F) / z, y: HORIZON + (CAM_H * F) / z, s: F / z });
+const proj = (wx, z) => ({ x: W / 2 + ((wx + centre(z) - view.camX) * F) / z, y: HORIZON + (CAM_H * F) / z, s: F / z });
 
 function drawRoad(g, camZ, finish) {
   for (let y = HORIZON + 1; y < SCENE_H; y++) {
     const z = (CAM_H * F) / (y - HORIZON);
     const wz = z + camZ;
-    const cx = W / 2 + ((0 - CAM_X) * F) / z;
+    const cx = W / 2 + ((centre(z) - view.camX) * F) / z;
     const half = (ROAD_HALF * F) / z;
     const band = Math.floor(wz / 4) % 2 === 0;
     const fog = Math.min(1, z / 120);
@@ -96,7 +100,7 @@ function drawRoad(g, camZ, finish) {
     if (Math.abs(wx) < ROAD_HALF + 2) continue;
     for (let y = HORIZON + 2; y < SCENE_H; y += 1) {
       const z = (CAM_H * F) / (y - HORIZON);
-      const x = W / 2 + ((wx - CAM_X) * F) / z;
+      const x = W / 2 + ((wx + centre(z) - view.camX) * F) / z;
       if (x >= 0 && x < W && (y % 2 === 0 || z < 30)) g.fillRect(x, y, 1, 1);
     }
   }
@@ -134,6 +138,20 @@ function drawGantry(g, z) {
   g.fillStyle = '#ff2fd0'; g.fillRect(l.x, l.y - h + bh, r.x - l.x, Math.max(1, bh * 0.4));
 }
 
+function drawChevron(g, p, dir, sharp) {
+  const s = Math.max(1, p.s * 0.6);
+  const w = 2.4 * s, h = 1.6 * s;
+  g.fillStyle = '#3a3150'; g.fillRect(p.x - 0.5, p.y - h * 1.6, Math.max(1, s * 0.15), h * 1.6);
+  g.fillStyle = sharp ? '#ff2050' : '#fff36b'; g.fillRect(p.x - w / 2, p.y - h * 2.2, w, h);
+  g.fillStyle = '#0a0016';
+  const cx = p.x, cy = p.y - h * 1.7;
+  for (let i = -1; i <= 1; i++) {
+    const ox = cx + i * w * 0.28;
+    g.beginPath(); g.moveTo(ox - dir * w * 0.08, cy - h * 0.35); g.lineTo(ox + dir * w * 0.1, cy); g.lineTo(ox - dir * w * 0.08, cy + h * 0.35);
+    g.lineTo(ox - dir * w * 0.02, cy + h * 0.35); g.lineTo(ox + dir * w * 0.16, cy); g.lineTo(ox - dir * w * 0.02, cy - h * 0.35); g.fill();
+  }
+}
+
 function drawCar(g, sprite, wx, z, shake, nos, spin, t) {
   const p = proj(wx, z);
   const scale = (2.05 * p.s) / 64 * 1.12;
@@ -167,9 +185,15 @@ export function createRenderer(canvas, playerCar, oppCar) {
   const smoke = [];
 
   function frame(state) {
-    const { player: P, opp: O, finish, phase, tree, t, units, flash, msg, quantum, warpFlash } = state;
+    const { player: P, opp: O, finish, phase, tree, t, units, flash, msg, quantum, warpFlash, track, crashed } = state;
     const camZ = P.x - CAM_BACK;
-    g.drawImage(bg, 0, 0);
+    const pLat = P.lat ?? LANE_P, oLat = O.lat ?? LANE_O;
+    view.track = track || null; view.s0 = camZ; view.camX = track ? pLat * 0.7 : 0;
+    if (track) {
+      // background pans as the road turns
+      const off = (((-track.heading(Math.max(0, camZ)) * 160) % W) + W) % W;
+      g.drawImage(bg, off - W, 0); g.drawImage(bg, off, 0);
+    } else g.drawImage(bg, 0, 0);
     drawRoad(g, camZ, finish);
 
     // roadside objects, far → near
@@ -189,11 +213,19 @@ export function createRenderer(canvas, playerCar, oppCar) {
 
     const oz = O.x - camZ;
     const shake = P.spinning || P.nosOn || (P.limiter && phase === 'race');
-    if (oz > 1.2) objs.push({ z: oz, draw: () => drawCar(g, os, LANE_O, oz, false, O.nosOn, O.spinning, t) });
+    // corner warning chevrons on the outside of each bend
+    if (track) for (const c of track.corners) {
+      for (let k = 0; k < 3; k++) {
+        const z = c.s - 30 + k * 10 - camZ; if (z < 1.5 || z > 160) continue;
+        const side = c.c > 0 ? -1 : 1; // sign on the outside edge
+        objs.push({ z, draw: () => drawChevron(g, proj(side * (ROAD_HALF + 1.4), z), c.c > 0 ? 1 : -1, Math.abs(c.c) > 0.7) });
+      }
+    }
+    if (oz > 1.2) objs.push({ z: oz, draw: () => drawCar(g, os, oLat, oz, false, O.nosOn, O.spinning, t) });
     objs.push({ z: CAM_BACK, player: true, draw: () => {
       if (quantum && P.nosOn) {
         // neon afterimages trailing back toward the camera
-        const p0 = proj(LANE_P, CAM_BACK);
+        const p0 = proj(pLat, CAM_BACK);
         const sc = (2.05 * p0.s) / 64 * 1.12, w = 64 * sc, h = 40 * sc;
         for (let k = 4; k >= 1; k--) {
           const grow = 1 + k * 0.14, jitter = Math.sin(t * 40 + k) * 1.5;
@@ -214,14 +246,28 @@ export function createRenderer(canvas, playerCar, oppCar) {
         }
         g.globalAlpha = 1;
       }
-      const r = drawCar(g, ps, LANE_P, CAM_BACK, shake, P.nosOn, P.spinning, t);
-      if (P.spinning && Math.random() < 0.9) {
+      const r = drawCar(g, ps, pLat, CAM_BACK, shake || P.offroad || crashed, P.nosOn, P.spinning, t);
+      if ((P.spinning || P.sliding) && Math.random() < 0.9) {
         smoke.push({ x: r.x + r.w * 0.15, y: r.y + r.h - 3, r: 2, a: 0.8 });
         smoke.push({ x: r.x + r.w * 0.85, y: r.y + r.h - 3, r: 2, a: 0.8 });
       }
     } });
     objs.sort((a, b) => b.z - a.z).forEach((o) => o.draw());
 
+    // upcoming-turn warning: arrow flashes red if you're carrying too much speed
+    if (track && phase === 'race' && !crashed) {
+      const ahead = track.maxAhead(P.x + 20, 140);
+      if (Math.abs(ahead) > 0.35 * 0.012) {
+        const hot = state.tooFast;
+        if (!hot || Math.floor(t * 8) % 2) {
+          g.font = '10px "Press Start 2P", monospace'; g.textAlign = 'center';
+          const arrow = ahead > 0 ? '>>>' : '<<<';
+          g.fillStyle = '#0a0016'; g.fillText(arrow, 121, 37);
+          g.fillStyle = hot ? '#ff2050' : '#fff36b'; g.fillText(arrow, 120, 36);
+        }
+      }
+    }
+    if (crashed) { g.globalAlpha = 0.25 + 0.15 * Math.sin(t * 20); g.fillStyle = '#ff2050'; g.fillRect(0, 0, W, SCENE_H); g.globalAlpha = 1; }
     // warp flash on activation
     if (warpFlash > 0) { g.globalAlpha = Math.min(0.7, warpFlash * 0.7); g.fillStyle = '#e8ffff'; g.fillRect(0, 0, W, SCENE_H); g.globalAlpha = 1; }
     // tyre smoke

@@ -195,7 +195,7 @@ export function step(r, dt, raceT, dist) {
   }
 
   const aero = 0.5 * 1.2 * s.cda * r.v * r.v;
-  const roll = r.v > 0.1 ? 0.014 * s.kg * G : 0;
+  const roll = r.v > 0.1 ? 0.014 * s.kg * G + (r.resist || 0) : 0;
   const a = (drive - aero - roll) / s.kg;
   r.accel = a;
   const prevX = r.x;

@@ -123,23 +123,24 @@ export default function App() {
   if (screen === 'race' && challenge && car) {
     const rc = rivalCar(challenge.rival);
     return (
-      <Race car={car} rival={challenge.rival} rivalCar={rc} dist={challenge.dist} units={g.units} autoShift={g.autoShift}
+      <Race car={car} rival={challenge.rival} rivalCar={rc} dist={challenge.dist} mode={challenge.mode || 'drag'} units={g.units} autoShift={g.autoShift}
         onDone={(res) => {
           const r = challenge.rival;
-          const out = { ...res, rival: r, stake: challenge.stake, pinks: challenge.pinks, dist: challenge.dist, cops: 0, wonCar: null, lostCar: null };
+          const road = challenge.mode === 'road';
+          const out = { ...res, rival: r, stake: challenge.stake, pinks: challenge.pinks, dist: challenge.dist, road, payout: road ? challenge.stake * 2 : challenge.stake, cops: 0, wonCar: null, lostCar: null };
           // cops roll up on ~1 in 9 street races
-          if (Math.random() < 0.11) out.cops = 250 + Math.floor(Math.random() * 6) * 100;
-          const wear = 0.015 + Math.random() * 0.02 + res.limiterTime * 0.02;
+          if (Math.random() < (res.crashed ? 0.45 : road ? 0.2 : 0.11)) out.cops = (road ? 400 : 250) + Math.floor(Math.random() * 6) * 100;
+          const wear = (res.crashed ? 0.25 + Math.random() * 0.1 : road ? 0.03 + Math.random() * 0.03 : 0.015 + Math.random() * 0.02) + res.limiterTime * 0.02;
           update((n) => {
             const me = activeCar(n);
             me.condition = Math.max(0.2, Math.round((me.condition - wear) * 100) / 100);
             if (res.won) {
-              n.wins++; n.rep += r.tier;
+              n.wins++; n.rep += road ? r.tier * 2 : r.tier;
               if (!n.beaten.includes(r.id)) n.beaten.push(r.id);
               if (out.pinks) {
                 const won = { ...rivalCar(r), id: 'c' + Date.now().toString(36), condition: 0.9 }; // keeps all its parts + mods
                 n.cars.push(won); out.wonCar = won;
-              } else n.money += out.stake;
+              } else n.money += out.payout;
               if (r.boss) n.kingBeaten = true;
               n.log.unshift(`Beat ${r.name} ${out.pinks ? 'for PINKS' : 'for ' + money(out.stake)}.`);
             } else {
@@ -189,7 +190,7 @@ export default function App() {
     const scene = <SceneView scene="board" data={{ result: r, trapP: `${Math.round(r.pTrap * k)} ${u}`, trapO: `${Math.round(r.oTrap * k)} ${u}` }} />;
     return wrap(r.won ? 'VICTORY!' : 'DEFEAT', <>
       <div className={'result-banner ' + (r.won ? 'win' : 'lose')}>
-        {r.won ? (r.pinks ? 'PINK SLIPS!' : '+' + money(r.stake)) : (r.pinks ? 'CAR LOST' : '−' + money(r.stake))}
+        {r.won ? (r.pinks ? 'PINK SLIPS!' : '+' + money(r.payout)) : r.crashed ? 'WRECKED!' : (r.pinks ? 'CAR LOST' : '−' + money(r.stake))}
       </div>
       <table className="timeslip">
         <thead><tr><th>TIME SLIP</th><th>YOU</th><th>THEM</th></tr></thead>
@@ -199,6 +200,7 @@ export default function App() {
           <tr><td>MARGIN</td><td colSpan={2}>{Math.abs(r.pET - r.oET).toFixed(3)}s</td></tr>
         </tbody>
       </table>
+      {r.crashed && <div className="panel cops"><p className="bad">You wiped out into the barrier.</p><p>Lost the race{r.pinks ? ' — and the car' : ` and ${money(r.stake)}`}. The car took heavy damage — get it to the garage.</p></div>}
       {r.limiterTime > 0.6 && <p className="warn">You bounced off the rev limiter for {r.limiterTime.toFixed(1)}s. Shift earlier — the motor took a beating.</p>}
       {r.wonCar && <div className="panel"><p>You won {r.rival.name}'s</p><CarPic car={r.wonCar} big /><p className="hl">{MODELS[r.wonCar.model].year} {MODELS[r.wonCar.model].name}</p><p className="fine">All its parts and mods come with it.</p></div>}
       {r.lostCar && <div className="panel"><p>{r.rival.name} drives off in your</p><CarPic car={r.lostCar} /><p className="bad">{MODELS[r.lostCar.model].name} — and every part on it</p></div>}
@@ -430,7 +432,7 @@ export default function App() {
           const diff = et - mine;
           const rating = diff > 0.6 ? ['EASY', 'var(--green)'] : diff > -0.2 ? ['EVEN', 'var(--yellow)'] : diff > -1 ? ['HARD', 'var(--orange)'] : ['NO WAY', 'var(--red)'];
           return (
-            <button key={rid} className={'rival' + (r.boss ? ' boss' : '')} disabled={!car} onClick={() => { Sfx.click(); setChallenge({ rival: r, stake: betOptions(g, r)[0] || 0, pinks: false, dist: QUARTER }); setScreen('challenge'); }}>
+            <button key={rid} className={'rival' + (r.boss ? ' boss' : '')} disabled={!car} onClick={() => { Sfx.click(); setChallenge({ rival: r, stake: betOptions(g, r)[0] || 0, pinks: false, dist: QUARTER, mode: 'drag' }); setScreen('challenge'); }}>
               <div className="rival-top"><b>{r.name}</b><span style={{ color: rating[1] }}>{rating[0]}</span></div>
               <CarPic car={rc} />
               <small>{MODELS[r.model].year} {MODELS[r.model].name}{g.beaten.includes(r.id) ? ' · beaten ✓' : ''}</small>
@@ -453,16 +455,18 @@ export default function App() {
     const scene = <SceneView scene="startline" data={{ car, rival: rivalCar(r) }} />;
     return wrap('THE CHALLENGE', <>
       <div className="versus">
-        <div><CarPic car={car} /><small>YOU · {carET(car, challenge.dist).et.toFixed(2)}s</small></div>
+        <div><CarPic car={car} /><small>YOU{challenge.mode === 'road' ? '' : ` · ${carET(car, challenge.dist).et.toFixed(2)}s`}</small></div>
         <div className="vs">VS</div>
-        <div><CarPic car={rivalCar(r)} /><small>{r.name.split(' ')[0]} · {carET(rivalCar(r), challenge.dist).et.toFixed(2)}s</small></div>
+        <div><CarPic car={rivalCar(r)} /><small>{r.name.split(' ')[0]}{challenge.mode === 'road' ? '' : ` · ${carET(rivalCar(r), challenge.dist).et.toFixed(2)}s`}</small></div>
       </div>
       <p className="quote">“{r.boss ? r.lines[1] : r.lines[0]}”</p>
-      <h2 className="sub">DISTANCE</h2>
+      <h2 className="sub">RACE TYPE</h2>
       <div className="seg">
-        <button className={challenge.dist === QUARTER ? 'on' : ''} onClick={() => set({ dist: QUARTER })}>¼ MILE</button>
-        <button className={challenge.dist === HALF ? 'on' : ''} onClick={() => set({ dist: HALF })}>½ MILE</button>
+        <button className={challenge.mode !== 'road' && challenge.dist === QUARTER ? 'on' : ''} onClick={() => set({ dist: QUARTER, mode: 'drag' })}>¼ MILE</button>
+        <button className={challenge.mode !== 'road' && challenge.dist === HALF ? 'on' : ''} onClick={() => set({ dist: HALF, mode: 'drag' })}>½ MILE</button>
+        <button className={'road' + (challenge.mode === 'road' ? ' on' : '')} onClick={() => set({ mode: 'road' })}>ROAD RACE</button>
       </div>
+      {challenge.mode === 'road' && <p className="warn">Road race: 1.5 miles of bends. Win pays <b>DOUBLE</b>. Hit the barrier and you lose the bet and wreck the car — and the cops patrol these roads.</p>}
       <h2 className="sub">STAKES</h2>
       <div className="seg wrap">
         {!r.boss && bets.map((b) => <button key={b} className={!challenge.pinks && challenge.stake === b ? 'on' : ''} onClick={() => set({ stake: b, pinks: false })}>{money(b)}</button>)}

@@ -239,3 +239,11 @@ h2.sub { font-size: 10px; color: var(--cyan); margin: 6px 0 0; }
 .title-screen .sun { z-index: 3; touch-action: none; cursor: pointer; transition: filter 0.15s; }
 .title-screen .sun.held { filter: brightness(1.35) drop-shadow(0 0 12px #fff36b); }
 .title-screen .logo { pointer-events: none; }
+
+/* road-race controls: steer with the left thumb, gas/shift/N2O with the right */
+.race-controls.road { grid-template-columns: 1fr 1fr 1.3fr 0.9fr; grid-template-rows: 1fr 1fr; grid-template-areas: 'l r g s' 'l r g n'; gap: 8px; }
+.race-controls.road .l { grid-area: l; } .race-controls.road .r { grid-area: r; }
+.race-controls.road .g { grid-area: g; } .race-controls.road .s { grid-area: s; font-size: 11px; } .race-controls.road .n { grid-area: n; }
+.pad-steer { background: var(--cyan); color: #00262c; font-size: 26px; font-family: system-ui; }
+.seg button.road { color: var(--orange); }
+.seg button.road.on { border-color: var(--orange); color: var(--orange); box-shadow: 0 0 8px var(--orange); }
