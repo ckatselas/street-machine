@@ -243,8 +243,8 @@ export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units,
       {spectate ? (
         <div className="race-controls watch">
           <div className="watch-info">
-            <span className="hl">WATCHING FROM THE STANDS</span>
-            <span>Your bet: <b>${spectate.bet.stake.toLocaleString('en-US')}</b> on <b className={spectate.bet.pick === 'a' ? 'cy' : 'pk'}>{spectate.bet.pick === 'a' ? spectate.nameA : spectate.nameB}</b> @ {spectate.bet.odds.toFixed(2)}</span>
+            <span className="hl">RIDING ALONG WITH YOUR PICK</span>
+            <span>Your bet: <b>${spectate.bet.stake.toLocaleString('en-US')}</b> on <b className="cy">{spectate.nameA}</b> @ {spectate.bet.odds.toFixed(2)}</span>
             <span>Pays ${Math.round(spectate.bet.stake * spectate.bet.odds).toLocaleString('en-US')} if they win</span>
           </div>
           <button className="pad pad-shift" onClick={() => { skipRef.current = true; }}>SKIP ▶▶</button>

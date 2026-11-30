@@ -125,23 +125,25 @@ export default function App() {
 
   // ── WATCH (side bet race) ───────────────────────────────
   if (screen === 'watch' && wager) {
-    const A = rivalById(wager.bet.a), B = rivalById(wager.bet.b);
+    // the camera rides with the driver you backed: they're always "A" (the chase car)
+    const A = rivalById(wager.pick === 'a' ? wager.bet.a : wager.bet.b);
+    const B = rivalById(wager.pick === 'a' ? wager.bet.b : wager.bet.a);
     return (
       <Race car={rivalCar(A, g)} rival={B} rivalCar={rivalCar(B, g)} dist={wager.bet.dist} mode={wager.bet.mode || 'drag'} units={g.units} autoShift={false}
         spectate={{ nameA: A.name, nameB: B.name, skillA: A.skill, bet: wager }}
         onDone={(res) => {
-          const winner = res.won ? 'a' : 'b';
-          const won = winner === wager.pick;
+          const won = res.won; // A (your pick) crossed the line first
+          const winner = won ? A : B;
           const payout = won ? Math.round(wager.stake * wager.odds) : 0;
           update((n) => {
             n.money += payout;
             n.sideBets = (n.sideBets || []).filter((x) => x.id !== wager.bet.id);
             wearRival(n, A, { mode: res.mode, limiterTime: 0, spinTime: 0.4, shifts: 4, crashed: res.crashed, failed: res.failed });
             wearRival(n, B, { mode: res.mode, limiterTime: 0, spinTime: 0.4, shifts: 4, crashed: res.oppCrashed, failed: res.oppFailed });
-            n.log.unshift(won ? `Side bet came in: +${money(payout - wager.stake)} on ${(winner === 'a' ? A : B).name}.` : `Lost a ${money(wager.stake)} side bet.`);
+            n.log.unshift(won ? `Side bet came in: +${money(payout - wager.stake)} on ${winner.name}.` : `Lost a ${money(wager.stake)} side bet.`);
             n.log = n.log.slice(0, 12);
           });
-          setBetResult({ ...res, wager, won, payout, A, B });
+          setBetResult({ ...res, wager, won, payout, A, B, winner });
           setScreen('betresult');
           setTimeout(() => (won ? Sfx.win() : Sfx.lose()), 50);
         }} />
@@ -570,7 +572,7 @@ export default function App() {
   // ── SIDE BET RESULT ─────────────────────────────────────
   if (screen === 'betresult' && betResult) {
     const r = betResult, k = g.units === 'kmh' ? 3.6 : MPH, u = g.units === 'kmh' ? 'KM/H' : 'MPH';
-    const winner = r.won === (r.wager.pick === 'a') ? (r.wager.pick === 'a' ? r.A : r.B) : (r.wager.pick === 'a' ? r.B : r.A);
+    const winner = r.winner;
     const scene = <SceneView scene="board" data={{ result: { pET: r.pET, oET: r.oET, won: r.pET <= r.oET }, trapP: `${Math.round(r.pTrap * k)} ${u}`, trapO: `${Math.round(r.oTrap * k)} ${u}`, labels: [r.A.name.split(' ')[0].toUpperCase(), r.B.name.split(' ')[0].toUpperCase()] }} />;
     return wrap(r.won ? 'YOU CASHED IN!' : 'BET LOST', <>
       <div className={'result-banner ' + (r.won ? 'win' : 'lose')}>{r.won ? '+' + money(r.payout) : '−' + money(r.wager.stake)}</div>
