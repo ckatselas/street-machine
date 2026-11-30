@@ -24,6 +24,8 @@ Made for iPhone in portrait: tap controls, safe-area aware, and installable to t
 
 You can turn on an auto gearbox in Settings.
 
+**The ladder:** 19 rivals across six tiers. Beat six different regulars, including at least one tier-5 gatekeeper (Johnny Blade, Dash Delgado or Lola Starburst), and the Midnight King shows up. Dethrone him and three Legends start turning up at the diner: The Stainless Phantom, Mach Maria and Zero Kelvin.
+
 **Side bets:** the diner's betting board lists up to three races between the regulars, usually including one high-stakes road race (bets from $250 up to $25,000) where either driver might crash. Back one driver, watch the race from the stands (or skip it), and a win pays your stake times the odds. The odds come from simulating each matchup many times, so the favourite usually wins, but not always.
 
 **Wear and tear:** engines, tyres, gearboxes and upgraded parts wear out as you race. Hard launches, the rev limiter and road races wear them faster. Worn parts lose performance, and below 40% health they can fail mid-race: engines blow, tyres burst and gearboxes jam. Fix parts in the garage (they rebuild to 90%), or replace them once they're under 20%. Rivals live with wear too: their cars wear out racing you, racing each other and racing around town overnight. Sloppy drivers skip repairs, so a worn rival can blow up or crash mid-race, and anyone with a wrecked car sits out until it's fixed. The diner shows which rivals are running tired cars, and side-bet odds take it into account.

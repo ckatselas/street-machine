@@ -148,10 +148,18 @@ export function refreshDay(g) {
 
   // diner: show rivals near your level, plus the King once you've earned it
   const tierCap = 1 + Math.min(3, Math.floor(g.beaten.length / 2)) + (g.rep > 8 ? 1 : 0);
-  const avail = RIVALS.filter((r) => !r.boss && r.tier <= tierCap + 1);
+  const avail = RIVALS.filter((r) => !r.boss && !r.legend && r.tier <= tierCap + 1);
   const shuffled = avail.sort(() => Math.random() - 0.5).slice(0, 4).sort((a, b) => a.tier - b.tier);
   const lineup = shuffled.map((r) => r.id);
-  if (g.beaten.filter((b) => b !== 'king').length >= 6 && !lineup.includes('king')) lineup.push('king');
+  if (kingReady(g) && !lineup.includes('king')) lineup.push('king');
+  // after you dethrone the King, a Legend rolls into town each night
+  if (g.kingBeaten) {
+    const legends = RIVALS.filter((r) => r.legend);
+    const fresh = legends.filter((r) => !g.beaten.includes(r.id));
+    const pick = (fresh.length ? fresh : legends)[Math.floor(Math.random() * (fresh.length || legends.length))];
+    if (lineup.length >= 4) lineup.shift();
+    lineup.push(pick.id);
+  }
   g.diner = lineup;
 
   makeSideBets(g);
@@ -160,7 +168,7 @@ export function refreshDay(g) {
 // side bets: AI-vs-AI matchups between the regulars you can wager on
 export function makeSideBets(g) {
   const tierCap = 1 + Math.min(3, Math.floor(g.beaten.length / 2)) + (g.rep > 8 ? 1 : 0);
-  const betPool = RIVALS.filter((r) => !r.boss && r.tier <= tierCap + 2);
+  const betPool = RIVALS.filter((r) => !r.boss && (!r.legend || g.kingBeaten) && r.tier <= tierCap + 2);
   // only close matchups are worth betting on: pair racers with similar times
   const pairs = [];
   for (let x = 0; x < betPool.length; x++) for (let y = x + 1; y < betPool.length; y++) {
@@ -278,10 +286,15 @@ export const refusalLine = (r) => REFUSALS[[...r.id].reduce((a, c) => a + c.char
 export const rivalCanRace = (g, r) => brokenCritical(rivalCar(r, g)).length === 0;
 export const rivalRisks = (g, r) => riskList(rivalCar(r, g));
 
+// The King shows once you've beaten 6 different regulars, including at least one tier-5 gatekeeper
+export const GATEKEEPERS = RIVALS.filter((r) => r.tier === 5 && !r.boss).map((r) => r.id);
+export const regularsBeaten = (g) => g.beaten.filter((b) => { const r = RIVALS.find((x) => x.id === b); return r && !r.boss && !r.legend; }).length;
+export const kingReady = (g) => regularsBeaten(g) >= 6 && g.beaten.some((b) => GATEKEEPERS.includes(b));
+
 export function betOptions(g, r) {
-  const base = [150, 300, 600, 1200, 2500, 5000, 10000];
+  const base = [150, 300, 600, 1200, 2500, 5000, 10000, 25000, 50000];
   const cap = Math.min(g.money, r.bank);
-  return base.filter((b) => b <= cap && b >= r.tier * 100 && b <= r.tier * 3000);
+  return base.filter((b) => b <= cap && b >= r.tier * 100 && b <= r.tier * (r.tier >= 5 ? 10000 : 3000));
 }
 
 export { PART_KEYS };

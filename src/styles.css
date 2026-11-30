@@ -318,3 +318,6 @@ h2.sub small.fine { font-size: 6px; }
 .row.car-row.active { border-color: var(--green); }
 .list.tight .car-row { padding: 8px; }
 .seg button.refused { color: var(--red); border-color: #5a1a2a; text-decoration: line-through; opacity: 0.8; }
+
+.rival.gate { border-color: var(--orange); }
+.rival.legend { border-color: var(--cyan); background: linear-gradient(#0d2a3a, #120022); box-shadow: 4px 4px 0 #000, 0 0 12px rgba(0,229,255,0.4); }

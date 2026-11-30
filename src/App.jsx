@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { MODELS, PARTS, PART_KEYS, PERF_KEYS, MOD_KEYS, RIVALS, QUARTER, HALF, PAINTS, PAINT_PRICE, COLORS, stockParts, stockOwned } from './game/data.js';
-import { newGame, load, save, wipe, activeCar, carValue, repairCost, carET, refreshDay, nextDay, rivalCar, betOptions, matchOdds, wearRival, freshRival, rivalCanRace, rivalRisks, pinkRefuseChance, pinksRefused, rollPinks, refusalLine, ownsPart, buyPart, installPart, sellPart, partSellPrice } from './game/store.js';
+import { newGame, load, save, wipe, activeCar, carValue, repairCost, carET, refreshDay, nextDay, rivalCar, betOptions, matchOdds, wearRival, freshRival, rivalCanRace, rivalRisks, regularsBeaten, kingReady, GATEKEEPERS, pinkRefuseChance, pinksRefused, rollPinks, refusalLine, ownsPart, buyPart, installPart, sellPart, partSellPrice } from './game/store.js';
 import { buildSpec, MPH } from './game/physics.js';
 import { sideSpriteURL } from './game/sprites.js';
 import { Audio, Music, Sfx } from './game/audio.js';
@@ -516,8 +516,8 @@ export default function App() {
           const diff = et - mine;
           const rating = diff > 0.6 ? ['EASY', 'var(--green)'] : diff > -0.2 ? ['EVEN', 'var(--yellow)'] : diff > -1 ? ['HARD', 'var(--orange)'] : ['NO WAY', 'var(--red)'];
           return (
-            <button key={rid} className={'rival' + (r.boss ? ' boss' : '')} disabled={!car} onClick={() => { Sfx.click(); update((n) => rollPinks(n, activeCar(n), r)); setChallenge({ rival: r, stake: betOptions(g, r)[0] || 0, pinks: false, dist: QUARTER, mode: 'drag' }); setScreen('challenge'); }}>
-              <div className="rival-top"><b>{r.name}</b><span style={{ color: rating[1] }}>{rating[0]}</span></div>
+            <button key={rid} className={'rival' + (r.boss ? ' boss' : r.legend ? ' legend' : r.tier === 5 ? ' gate' : '')} disabled={!car} onClick={() => { Sfx.click(); update((n) => rollPinks(n, activeCar(n), r)); setChallenge({ rival: r, stake: betOptions(g, r)[0] || 0, pinks: false, dist: QUARTER, mode: 'drag' }); setScreen('challenge'); }}>
+              <div className="rival-top"><b>{r.name}{r.legend ? ' ★' : r.tier === 5 && !r.boss ? ' ◆' : ''}</b><span style={{ color: rating[1] }}>{rating[0]}</span></div>
               <CarPic car={rc} />
               <small>{MODELS[r.model].year} {MODELS[r.model].name}{g.beaten.includes(r.id) ? ' · beaten ✓' : ''}</small>
               <em>“{r.lines[0]}”</em>
@@ -543,7 +543,9 @@ export default function App() {
           })}
         </div>
       </>}
-      {g.beaten.filter((b) => b !== 'king').length < 6 && <p className="fine center">Beat {6 - g.beaten.filter((b) => b !== 'king').length} more different racers and the Midnight King will show.</p>}
+      {!g.kingBeaten && regularsBeaten(g) < 6 && <p className="fine center">Beat {6 - regularsBeaten(g)} more different racers and the Midnight King might take notice.</p>}
+      {!g.kingBeaten && regularsBeaten(g) >= 6 && !kingReady(g) && <p className="fine center">The King only races people who've beaten a gatekeeper: {GATEKEEPERS.map((id) => rivalById(id).name.split(' ')[0]).join(', ')}.</p>}
+      {g.kingBeaten && <p className="fine center">The Legends are in town. {RIVALS.filter((x) => x.legend && g.beaten.includes(x.id)).length} of {RIVALS.filter((x) => x.legend).length} beaten.</p>}
     </>, scene);
   }
 

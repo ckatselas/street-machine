@@ -278,7 +278,23 @@ export const RIVALS = [
     lines: ['The whale tail is not for decoration.', 'Today you learn what turbo lag feels like.'] },
   { id: 'rico', name: 'Rico Sterling', tier: 4, model: 'testarossa', parts: { exhaust: 2, tires: 2, wheels: 1 }, skill: 0.8, bank: 20000, color: 'white',
     lines: ['Pastel suit, no socks, twelve cylinders.', 'Miami called. It wants its loser back.'] },
-  { id: 'king', name: 'THE MIDNIGHT KING', tier: 5, model: 'countach', parts: { engine: 2, exhaust: 2, tires: 2, trans: 1, aero: 3, kit: 2 }, skill: 0.92, bank: 50000, color: 'grape', boss: true,
+  { id: 'mags', name: 'Mags Montoya', tier: 4, model: 'vette', parts: { engine: 3, induction: 2, exhaust: 2, tires: 3, trans: 1, kit: 2, wheels: 3 }, skill: 0.86, bank: 18000, color: 'sunset',
+    lines: ['Fibreglass and fury, sweetheart.', 'Plastic car, steel nerves. You blinked.'] },
+  // ── tier 5: the gatekeepers. Beat them and the King takes notice ──
+  { id: 'blade', name: 'Johnny Blade', tier: 5, model: 'mustang', parts: { engine: 3, induction: 3, exhaust: 2, tires: 3, trans: 2, nitrous: 2, weight: 2, hood: 3 }, skill: 0.88, bank: 25000, color: 'black',
+    lines: ['Every bolt on this pony is a race part.', 'Cut you loose at the eighth-mile, kid.'] },
+  { id: 'dash', name: 'Dash Delgado', tier: 5, model: 'gnx', parts: { engine: 3, induction: 3, exhaust: 2, tires: 3, trans: 2, nitrous: 1, weight: 1, suspension: 3 }, skill: 0.9, bank: 30000, color: 'grape',
+    lines: ['Boost is a hell of a drug.', 'I don\'t lift. I don\'t brake. I don\'t lose.'] },
+  { id: 'lola', name: 'Lola Starburst', tier: 5, model: 'testarossa', parts: { engine: 2, induction: 2, exhaust: 2, tires: 3, trans: 2, nitrous: 1, aero: 2 }, skill: 0.9, bank: 35000, color: 'hotpink',
+    lines: ['Twelve cylinders and a manicure. Try to keep up.', 'Darling, you were never in this race.'] },
+  // ── tier 6: Legends. They only show up once you've dethroned the King ──
+  { id: 'maria', name: 'Mach Maria', tier: 6, legend: true, model: 'p930', parts: { engine: 3, induction: 3, exhaust: 2, tires: 3, trans: 2, nitrous: 2, weight: 2, kit: 3, wheels: 3, hood: 3, suspension: 3, aero: 3 }, skill: 0.96, bank: 75000, color: 'laser',
+    lines: ['So you beat the King. Cute. Now meet the people he was scared of.', 'I drive this thing backwards faster than you drive forwards.'] },
+  { id: 'phantom', name: 'The Stainless Phantom', tier: 6, legend: true, model: 'delorean', parts: { engine: 3, induction: 4, exhaust: 2, tires: 3, trans: 2, nitrous: 2, weight: 2, kit: 3, aero: 3, wheels: 3, hood: 3, suspension: 3 }, skill: 0.96, bank: 80000, color: 'steel',
+    lines: ['Nobody sees me coming. Nobody sees me leave.', 'Stainless steel doesn\'t rust. Neither do I.'] },
+  { id: 'kelvin', name: 'Zero Kelvin', tier: 6, legend: true, model: 'countach', parts: { engine: 3, induction: 3, exhaust: 2, tires: 3, trans: 2, nitrous: 1, weight: 1, aero: 3, kit: 3, wheels: 3, suspension: 3 }, skill: 0.97, bank: 100000, color: 'white',
+    lines: ['Absolute zero. That\'s your chance tonight.', 'The fastest thing on these streets. Ask anyone still breathing hard.'] },
+  { id: 'king', name: 'THE MIDNIGHT KING', tier: 5, model: 'countach', parts: { engine: 3, induction: 1, exhaust: 2, tires: 3, trans: 2, aero: 3, kit: 2 }, skill: 0.93, bank: 50000, color: 'grape', boss: true,
     lines: ['Nobody has taken my crown. Nobody ever will.', 'Race for pinks or don\'t waste my night.'] },
 ];
 
