@@ -52,6 +52,12 @@ export const MODELS = {
     side: 'notch', rear: { w: 42, lights: 'square', spoiler: 'duck' }, color: 'white',
     blurb: 'Stock-car swagger for the street. Big trunk spoiler, bigger attitude.',
   },
+  falcon: {
+    name: 'Falcon XE ESP 5.8', make: 'Ford', year: 1982, price: 8800,
+    hp: 200, peak: 4400, redline: 5000, kg: 1400, gears: [2.46, 1.78, 1.27, 1.0], final: 3.23, drive: 'RWD', cda: 0.82, cyl: 8,
+    side: 'sedan', rear: { w: 44, lights: 'fluted', spoiler: 'lip' }, color: 'espgrey',
+    blurb: 'European Sports Pack, 351 Cleveland V8, four on the floor. Australia\'s last V8 Falcon for nearly a decade, and only a few hundred were built.',
+  },
   camaro: {
     name: 'Camaro IROC-Z', make: 'Chevrolet', year: 1985, price: 11500,
     hp: 215, peak: 4400, redline: 5200, kg: 1500, gears: G5, final: 3.27, drive: 'RWD', cda: 0.72, cyl: 8,
@@ -114,6 +120,8 @@ export const COLORS = {
   silverblue: { body: '#8ea3c4', dark: '#4e5f80', lite: '#d3e0f5', accent: '#283a5e' },
   yellow: { body: '#ffd21f', dark: '#b08a00', lite: '#fff2a0' },
   guards: { body: '#c8102e', dark: '#7a0a1c', lite: '#ff6a7e' },
+  espgrey: { body: '#9aa0aa', dark: '#5e636e', lite: '#d6dbe3' },
+  burntorange: { body: '#c8561e', dark: '#7e300c', lite: '#f0965e' },
   // paint shop options
   hotpink: { body: '#ff2fa0', dark: '#a0105e', lite: '#ff9ad2' },
   laser: { body: '#00e5ff', dark: '#007f99', lite: '#a8f7ff' },
@@ -266,6 +274,8 @@ export const RIVALS = [
     lines: ['Brap brap brap! That\'s rotary for "you lose".', 'Radical. Totally radical. Let\'s go.'] },
   { id: 'duke', name: 'Big Earl Duke', tier: 2, model: 'transam', parts: { exhaust: 1, wheels: 1 }, skill: 0.55, bank: 3500, color: 'blackgold',
     lines: ['Gold birds don\'t lose to tin cans, son.', 'This bird eats imports for breakfast.'] },
+  { id: 'condor', name: 'Condor', tier: 3, model: 'falcon', parts: { engine: 2, exhaust: 2, tires: 2, trans: 1, suspension: 3 }, skill: 0.8, bank: 8000, color: 'burntorange',
+    lines: ['Last of the Aussie V8s, mate. Built on a Tuesday, still hungry.', 'Reckon you just got Condored.'] },
   { id: 'roxanne', name: 'Roxanne Redline', tier: 3, model: 'camaro', parts: { engine: 1, induction: 1, exhaust: 1, tires: 2, kit: 2, suspension: 1 }, skill: 0.7, bank: 5000, color: 'teal',
     lines: ['My hair is bigger than your horsepower.', 'Hope you brought cab fare home.'] },
   { id: 'vinnie', name: 'Vinnie Vapor', tier: 3, model: 'mustang', parts: { engine: 2, induction: 1, exhaust: 2, tires: 2, trans: 1, hood: 2, wheels: 3 }, skill: 0.72, bank: 6000, color: 'red',

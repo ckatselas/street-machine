@@ -106,6 +106,12 @@ const P = {
     wheels: [20, 90], wheel: 'rally', bumper: 'body', lamp: 'rect', crease: 20, doors: [51, 76], handle: 54, stockSpoiler: 'duck',
     fx: [{ t: 'stripe', y: 25 }],
   },
+  falcon: { // XE Falcon ESP: big square-cut four-door sedan, upright glasshouse, charcoal lower, boot lip, alloys
+    body: [[2, 29], [1, 18], [3, 15], [27, 14], [35, 7], [67, 7], [77, 14], [104, 15], [108, 16], [110, 20], [110, 29]],
+    glass: [[[37, 13.5], [39, 8.5], [51, 8.5], [51, 13.5]], [[53, 13.5], [53, 8.5], [66, 8.5], [74, 14]]],
+    wheels: [21, 89], wheel: 'turbofan', bumper: 'black', lamp: 'rect', crease: 19, doors: [34, 52, 77], handle: 55, stockSpoiler: 'lip',
+    fx: [{ t: 'twotone', y: 23, col: [56, 58, 68] }, { t: 'rub', y: 22, h: 1 }, { t: 'dam' }],
+  },
   camaro: { // long low nose, huge sloped hatch glass, ground effects, 5-spokes
     body: [[3, 29], [2, 20], [4, 15], [22, 14], [42, 8], [60, 8], [70, 15], [102, 19], [108, 21], [109, 24], [109, 29]],
     glass: [[[26, 14.5], [43, 9.5], [52, 9.5], [52, 15]], [[54, 15], [54, 9.5], [59, 9.5], [67, 15]]],
@@ -246,7 +252,7 @@ export function sideSprite(car) {
     const yy = tt ? tt.y : 23;
     for (let y = 0; y < px.h; y++) for (let x = 0; x < px.w; x++) {
       if (px.tag(x, y) !== 1 || y < by(yy, x - OX)) continue;
-      px.set(x, y, p.twoTone ? (y === by(yy, x - OX) ? [90, 90, 110] : [40, 40, 52]) : p.deep, 1);
+      px.set(x, y, tt?.col ? (y === by(yy, x - OX) ? tt.col.map((c) => c + 30) : tt.col) : p.twoTone ? (y === by(yy, x - OX) ? [90, 90, 110] : [40, 40, 52]) : p.deep, 1);
     }
   }
 
@@ -369,6 +375,7 @@ const REAR = {
   delorean: { w: 54, roof: 0.56, low: true, lights: 'grille', bumper: 'black', glass: 'louvre' },
   transam: { w: 56, roof: 0.56, low: false, lights: 'blackout', bumper: 'body', glass: 'flat' },
   monte: { w: 56, roof: 0.6, low: false, lights: 'square', bumper: 'body', glass: 'flat' },
+  falcon: { w: 56, roof: 0.64, low: false, lights: 'fluted', bumper: 'black', glass: 'flat', lower: [56, 58, 68] },
   camaro: { w: 56, roof: 0.56, low: true, lights: 'bar', bumper: 'body', glass: 'hatch' },
   mustang: { w: 54, roof: 0.58, low: false, lights: 'cheese', bumper: 'body', glass: 'hatch' },
   zx: { w: 54, roof: 0.56, low: true, lights: 'bar', bumper: 'body', glass: 'hatch' },
@@ -404,7 +411,7 @@ export function rearSprite(car) {
     if (p.brushed && y % 2 === 0 && (x * 7 + y) % 5 < 2) c = mix(c, p.lite, 0.5);
     px.set(x, y, c, 1);
   }
-  if (p.twoTone) for (let y = belt + 8; y < H; y++) for (let x = 0; x < W; x++) if (px.tag(x, y) === 1) px.set(x, y, [40, 40, 52], 1);
+  if (p.twoTone || R.lower) for (let y = belt + 9; y < H; y++) for (let x = 0; x < W; x++) if (px.tag(x, y) === 1) px.set(x, y, R.lower || [40, 40, 52], 1);
   const gy1 = roofTop + 2, gy2 = belt - 1;
   if (R.glass === 'bubble') px.poly([[rx - 2, gy2], [rx + 1, gy1], [rx + rw - 1, gy1], [rx + rw + 2, gy2]], GLASS, 2);
   else px.poly([[rx - 1, gy2], [rx + 2, gy1], [rx + rw - 2, gy1], [rx + rw + 1, gy2]], GLASS, 2);
@@ -421,6 +428,7 @@ export function rearSprite(car) {
     case 'grille': px.rect(x0 + 2, ly - 1, w - 4, 6, [24, 24, 32], 4); for (let i = 0; i < 3; i++) px.rect(x0 + 3, ly + i * 2, w - 6, 1, [60, 60, 76], 4); px.rect(x0 + 3, ly, 7, 4, RED, 4); px.rect(x0 + w - 10, ly, 7, 4, RED, 4); break;
     case 'blackout': px.rect(x0 + 2, ly, w - 4, 5, [20, 20, 28], 4); for (let x = x0 + 3; x < x0 + w - 3; x += 2) { px.set(x, ly + 1, RED, 4); px.set(x, ly + 3, RED_D, 4); } break;
     case 'cheese': for (const o of [2, w - 15]) { px.rect(x0 + o, ly, 13, 5, RED, 4); for (let i = 0; i < 5; i++) px.rect(x0 + o + i * 3, ly, 1, 5, RED_D, 4); px.rect(x0 + o, ly + 4, 13, 1, AMBER, 4); } break;
+    case 'fluted': px.rect(x0 + 2, ly - 1, w - 4, 6, [30, 30, 40], 4); for (const o of [3, w - 20]) { px.rect(x0 + o, ly, 17, 4, RED, 4); for (let i = 1; i < 17; i += 2) px.rect(x0 + o + i, ly, 1, 4, RED_D, 4); px.rect(x0 + o, ly + 3, 5, 1, AMBER, 4); } break;
     case 'band': px.rect(x0 + 2, ly, w - 4, 3, RED_D, 4); px.rect(x0 + 2, ly, 11, 3, RED, 4); px.rect(x0 + w - 13, ly, 11, 3, RED, 4); px.rect(x0 + 2, ly + 2, 11, 1, AMBER, 4); px.rect(x0 + w - 13, ly + 2, 11, 1, AMBER, 4); break;
     case 'strip': px.rect(x0 + 2, ly, 10, 4, RED, 4); px.rect(x0 + w - 12, ly, 10, 4, RED, 4); px.rect(x0 + 2, ly + 3, 10, 1, AMBER, 4); px.rect(x0 + w - 12, ly + 3, 10, 1, AMBER, 4); break;
     default: px.rect(x0 + 3, ly, 10, 5, RED, 4); px.rect(x0 + w - 13, ly, 10, 5, RED, 4); px.rect(x0 + 3, ly + 4, 10, 1, AMBER, 4); px.rect(x0 + w - 13, ly + 4, 10, 1, AMBER, 4);
