@@ -223,7 +223,17 @@ export default function App() {
 
   // ── GARAGE ──────────────────────────────────────────────
   if (screen === 'garage') {
-    const scene = <SceneView scene="garage" data={{ car }} />;
+    const idx = g.cars.findIndex((c) => c.id === g.active);
+    const cycle = (dir) => { Sfx.click(); update((n) => { const i = n.cars.findIndex((c) => c.id === n.active); n.active = n.cars[(i + dir + n.cars.length) % n.cars.length].id; }); };
+    const scene = (
+      <SceneView scene="garage" data={{ car }}>
+        {g.cars.length > 1 && <>
+          <button className="scene-nav prev" aria-label="Previous car" onClick={() => cycle(-1)}>◀</button>
+          <button className="scene-nav next" aria-label="Next car" onClick={() => cycle(1)}>▶</button>
+          <div className="scene-count">{idx + 1} / {g.cars.length}</div>
+        </>}
+      </SceneView>
+    );
     return wrap('GARAGE', <>
       {car && <>
         <div className="panel">

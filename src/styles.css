@@ -230,3 +230,7 @@ h2.sub { font-size: 10px; color: var(--cyan); margin: 6px 0 0; }
 .row small.badtxt { color: var(--orange); }
 .row-btns .btn.wide { grid-column: span 2; }
 .btn.go { color: #002a0c; }
+.scene-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 56px; border: 2px solid var(--cyan); background: rgba(10,0,22,0.75); color: var(--cyan); font-family: system-ui; font-size: 18px; box-shadow: 3px 3px 0 #000; }
+.scene-nav:active { transform: translateY(calc(-50% + 2px)); box-shadow: 1px 1px 0 #000; }
+.scene-nav.prev { left: 6px; } .scene-nav.next { right: 6px; }
+.scene-count { position: absolute; top: 6px; right: 8px; font-size: 7px; color: var(--yellow); background: rgba(10,0,22,0.75); padding: 4px 6px; border: 1px solid var(--pink); }
