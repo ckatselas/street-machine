@@ -258,8 +258,8 @@ function board(g, t, d) {
   };
   if (d.result) {
     const r = d.result;
-    panel(10, 'YOU', r.pET, d.trapP, '#00e5ff', r.won);
-    panel(126, 'THEM', r.oET, d.trapO, '#ff2fd0', !r.won);
+    panel(10, d.labels ? d.labels[0] : 'YOU', r.pET, d.trapP, '#00e5ff', r.won);
+    panel(126, d.labels ? d.labels[1] : 'THEM', r.oET, d.trapO, '#ff2fd0', !r.won);
     if (r.won) for (let k = 0; k < 3; k++) { // fireworks
       const ph = (t * 0.7 + k / 3) % 1, cx = 40 + k * 80 + hash(k + Math.floor(t * 0.7)) * 20, cy = 20 + hash(k * 5) * 20;
       for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; g.globalAlpha = 1 - ph; R(g, ['#fff36b', '#ff2fd0', '#00e5ff'][k], cx + Math.cos(a) * ph * 22, cy + Math.sin(a) * ph * 22 + ph * ph * 8, 2, 2); }

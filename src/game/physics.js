@@ -229,11 +229,27 @@ export function aiThink(r, ai, raceT) {
   if (s.nosHp && !r.nosOn && r.nosLeft > 0 && r.gear >= ai.nosGear) fireNos(r);
 }
 
+// Headless AI-vs-AI drag race: returns true if A wins. Used to set betting odds.
+export function simDrag(specA, specB, skillA, skillB, dist) {
+  const aiA = makeAi(skillA), aiB = makeAi(skillB);
+  const A = newRacer({ ...specA, hp: specA.hp * aiA.form }), B = newRacer({ ...specB, hp: specB.hp * aiB.form });
+  const dt = 1 / 60; let t = 0;
+  while ((!A.done || !B.done) && t < 90) {
+    t += dt;
+    if (!A.done) aiThink(A, aiA, t); else A.gas = false;
+    if (!B.done) aiThink(B, aiB, t); else B.gas = false;
+    step(A, dt, t, dist); step(B, dt, t, dist);
+  }
+  return (A.finishT || 99) <= (B.finishT || 99);
+}
+
 export function makeAi(skill) {
   return {
     skill,
-    react: 0.12 + (1 - skill) * 0.45 + Math.random() * 0.12,
-    shiftErr: (Math.random() - 0.4) * (1 - skill) * 0.9,
+    react: 0.12 + (1 - skill) * 0.45 + Math.random() * 0.45,
+    shiftErr: (Math.random() - 0.4) * (1 - skill) * 1.4,
+    // race-day form: tune, fuel, air, nerves — every racer has good and bad nights
+    form: 1 + (Math.random() - 0.5) * 0.2,
     launchRpm: 0,
     nosGear: 1,
   };

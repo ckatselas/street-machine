@@ -314,13 +314,13 @@ export function createRenderer(canvas, playerCar, oppCar) {
       g.fillStyle = flash ? '#fff36b' : '#ff2fd0'; g.fillText(msg, 120, 100);
     }
 
-    drawDash(g, P, O, finish, units, t);
+    drawDash(g, P, O, finish, units, t, state.labels);
   }
 
   return { frame };
 }
 
-function drawDash(g, P, O, finish, units, t) {
+function drawDash(g, P, O, finish, units, t, labels) {
   const y0 = SCENE_H;
   g.fillStyle = '#0a0016'; g.fillRect(0, y0, W, H - y0);
   g.fillStyle = '#ff2fd0'; g.fillRect(0, y0, W, 1);
@@ -382,6 +382,7 @@ function drawDash(g, P, O, finish, units, t) {
   g.fillStyle = '#00e5ff'; g.fillRect(px0 + Math.min(1, P.x / finish) * (pw - 4), py - 1, 4, 3);
   g.fillStyle = '#ff2fd0'; g.fillRect(px0 + Math.min(1, O.x / finish) * (pw - 4), py + 2, 4, 3);
   g.font = '5px "Press Start 2P", monospace'; g.textAlign = 'left';
-  g.fillStyle = '#00e5ff'; g.fillText('YOU', px0, py - 3);
-  g.fillStyle = '#ff2fd0'; g.fillText('THEM', px0 + 24, py - 3);
+  g.fillStyle = '#00e5ff'; g.fillText(labels ? labels[0] : 'YOU', px0, py - 3);
+  g.textAlign = labels ? 'right' : 'left';
+  g.fillStyle = '#ff2fd0'; g.fillText(labels ? labels[1] : 'THEM', labels ? px0 + pw : px0 + 24, py - 3);
 }

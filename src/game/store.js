@@ -1,8 +1,8 @@
 // ─────────────────────────────────────────────────────────────
 //  Save game, economy, classifieds, diner line-up
 // ─────────────────────────────────────────────────────────────
-import { MODELS, PARTS, PART_KEYS, RIVALS, QUARTER, stockParts, stockOwned, SELL_RATE } from './data.js';
-import { buildSpec, estimate } from './physics.js';
+import { MODELS, PARTS, PART_KEYS, RIVALS, QUARTER, HALF, stockParts, stockOwned, SELL_RATE } from './data.js';
+import { buildSpec, estimate, simDrag } from './physics.js';
 import { wearOf } from './wear.js';
 
 const KEY = 'street-machine-save-v1';
@@ -42,6 +42,7 @@ export function load() {
     const g = JSON.parse(raw);
     if (!g || !g.cars) return null;
     g.cars.forEach(migrateCar);
+    if (!g.sideBets) makeSideBets(g);
     return g;
   } catch (e) { return null; }
 }
@@ -149,6 +150,30 @@ export function refreshDay(g) {
   const lineup = shuffled.map((r) => r.id);
   if (g.beaten.filter((b) => b !== 'king').length >= 6 && !lineup.includes('king')) lineup.push('king');
   g.diner = lineup;
+
+  makeSideBets(g);
+}
+
+// side bets: AI-vs-AI matchups between the regulars you can wager on
+export function makeSideBets(g) {
+  const tierCap = 1 + Math.min(3, Math.floor(g.beaten.length / 2)) + (g.rep > 8 ? 1 : 0);
+  const betPool = RIVALS.filter((r) => !r.boss && r.tier <= tierCap + 2);
+  // only close matchups are worth betting on: pair racers with similar times
+  const pairs = [];
+  for (let x = 0; x < betPool.length; x++) for (let y = x + 1; y < betPool.length; y++) {
+    const a = betPool[x], b = betPool[y];
+    const gap = Math.abs(carET(rivalCar(a)).et - carET(rivalCar(b)).et);
+    if (gap < 0.6) pairs.push({ a, b, gap: gap + Math.random() * 0.25 }); // skip mismatches
+  }
+  pairs.sort((p, q) => p.gap - q.gap);
+  const bets = [];
+  for (const p of pairs.slice(0, 7).sort(() => Math.random() - 0.5)) {
+    if (bets.length >= 3) break;
+    if (bets.some((x) => [x.a, x.b].includes(p.a.id) || [x.a, x.b].includes(p.b.id))) continue;
+    const [a, b] = Math.random() < 0.5 ? [p.a, p.b] : [p.b, p.a];
+    bets.push({ id: id(), a: a.id, b: b.id, dist: Math.random() < 0.7 ? QUARTER : HALF });
+  }
+  g.sideBets = bets;
 }
 
 export function nextDay(g) {
@@ -157,6 +182,21 @@ export function nextDay(g) {
   refreshDay(g);
   g.log.unshift(`Day ${g.day}. New ads in the paper, new faces at the diner.`);
   g.log = g.log.slice(0, 12);
+}
+
+// Decimal betting odds for each side of a matchup (house keeps ~8%)
+const oddsCache = new Map();
+export function matchOdds(bet, rivalById) {
+  if (oddsCache.has(bet.id)) return oddsCache.get(bet.id);
+  const A = rivalById(bet.a), B = rivalById(bet.b);
+  const sA = buildSpec(rivalCar(A)), sB = buildSpec(rivalCar(B));
+  const N = 80; let winsA = 0;
+  for (let i = 0; i < N; i++) if (simDrag(sA, sB, A.skill, B.skill, bet.dist)) winsA++;
+  const pA = Math.min(0.94, Math.max(0.06, (winsA + 1) / (N + 2)));
+  const price = (p) => Math.max(1.05, Math.round((0.92 / p) * 20) / 20);
+  const out = { pA, a: price(pA), b: price(1 - pA) };
+  oddsCache.set(bet.id, out);
+  return out;
 }
 
 export function rivalCar(r) {

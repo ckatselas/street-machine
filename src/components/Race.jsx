@@ -10,7 +10,9 @@ const G = 9.81;
 const ROAD_HALF = 5.6;
 
 // Race screen for both drag races and road races. Calls onDone(result) at the end.
-export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units, autoShift, onDone }) {
+// spectate: { nameA, nameB, skillA, bet } — watch two NPCs; `car` is racer A, `rivalCar` is racer B
+export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units, autoShift, onDone, spectate = null }) {
+  const skipRef = useRef(false);
   const canvasRef = useRef(null);
   const input = useRef({ gas: false, shift: false, nos: false, left: false, right: false });
   const [hasNos, setHasNos] = useState(false);
@@ -29,7 +31,7 @@ export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units,
     const quantum = car.model === 'delorean' && PARTS.induction.tiers[car.parts?.induction || 0].look === 'quantum';
     let warpFlash = 0, crashed = false, crashT = 0, tooFast = false;
     // worn parts may fail: roll once, at a random moment during the race
-    const failures = WEAR_KEYS.filter((k) => Math.random() < failChance(car, k))
+    const failures = spectate ? [] : WEAR_KEYS.filter((k) => Math.random() < failChance(car, k))
       .map((k) => ({ k, at: 1.2 + Math.random() * (road ? 45 : 8), done: false }));
     const failed = [];
     let spinTime = 0, shifts = 0, nosUsed = false, failMsgUntil = 0;
@@ -47,6 +49,9 @@ export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units,
       if (k === 'suspension') { s.grip *= 0.85; s.axleAdd = 0; }
     };
     const ai = makeAi(rival.skill);
+    const aiP = spectate ? makeAi(spectate.skillA) : null;
+    O.spec.hp *= ai.form;
+    if (aiP) P.spec.hp *= aiP.form;
     const rend = createRenderer(canvasRef.current, car, rivalCar);
     const pv = new EngineVoice({ cyl: pSpec.cyl, rotary: pSpec.rotary, loud: pSpec.loud, pan: -0.15, vol: 0.5 });
     const ov = new EngineVoice({ cyl: oSpec.cyl, rotary: oSpec.rotary, loud: oSpec.loud, pan: 0.5, vol: 0.22 });
@@ -104,23 +109,28 @@ export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units,
       phaseT += dt;
       const inp = input.current;
 
+      if (skipRef.current && phase !== 'race') { phase = 'race'; phaseT = 1; }
       if (phase === 'stage') {
-        P.gas = inp.gas; revIdle(P, dt);
+        P.gas = spectate ? (Math.random() < 0.08 ? !P.gas : P.gas) : inp.gas; revIdle(P, dt);
         O.gas = Math.random() < 0.08 ? !O.gas : O.gas; revIdle(O, dt);
         msg = phaseT < 1.2 ? (road ? 'ROAD RACE' : 'GET READY') : 'HOLD GAS';
         if (phaseT > 2.2) { phase = 'tree'; phaseT = 0; tree = 0; msg = ''; }
       } else if (phase === 'tree') {
-        P.gas = inp.gas; revIdle(P, dt);
+        P.gas = spectate ? phaseT > 0.8 : inp.gas; revIdle(P, dt);
         O.gas = phaseT > 0.9; revIdle(O, dt);
         const nt = Math.min(3, Math.floor(phaseT / 0.5) + 1);
         if (nt !== tree) { tree = nt; Sfx.amber(); }
         if (phaseT >= 1.5) { phase = 'race'; phaseT = 0; Sfx.green(); msg = 'GO!'; }
       } else if (phase === 'race') {
         acc += dt;
-        while (acc >= DT) {
+        if (skipRef.current && !(P.done && O.done)) acc += 200; // fast-forward to the finish
+        let guard = 0;
+        while (acc >= DT && guard++ < 30000) {
           acc -= DT; raceT += DT;
           // ── player ──
-          if (!P.done) {
+          if (spectate) {
+            if (!P.done) aiThink(P, aiP, raceT); else P.gas = false;
+          } else if (!P.done) {
             for (const f of failures) if (!f.done && raceT >= f.at) { f.done = true; breakPart(f.k); }
             P.gas = inp.gas && !P.blown;
             if (P.blown) P.resist = (P.resist || 0) + 0.12 * P.spec.kg * G;
@@ -147,11 +157,14 @@ export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units,
           finishedAt = raceT;
         }
         if (crashed && !finishedAt && raceT > crashT + 2.5) { finishedAt = raceT - 1.6; fastForwardOpp(raceT); if (!O.done) O.finishT = 99; }
-        if (!crashed) {
+        if (skipRef.current && acc > DT) acc = 0;
+        if (spectate) {
+          if (P.done && O.done) { msg = (P.finishT <= O.finishT ? spectate.nameA : spectate.nameB).split(' ')[0].toUpperCase() + ' WINS'; flash = Math.floor(raceT * 6) % 2 === 0; }
+        } else if (!crashed) {
           if (P.done && !msg) msg = P.finishT < (O.finishT || 999) ? 'YOU WIN!' : O.done ? 'BEATEN!' : 'FINISH!';
           if (P.done && O.done) { msg = P.finishT <= O.finishT ? 'YOU WIN!' : 'BEATEN!'; flash = Math.floor(raceT * 6) % 2 === 0; }
         } else flash = Math.floor(raceT * 6) % 2 === 0;
-        if (finishedAt && raceT > finishedAt + 1.6 && !reported) {
+        if (finishedAt && (raceT > finishedAt + 1.6 || (skipRef.current && raceT > finishedAt + 0.05)) && !reported) {
           reported = true;
           onDone({
             won: !crashed && P.finishT <= O.finishT,
@@ -166,7 +179,7 @@ export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units,
       ov.update({ rpm: O.rpm, load: (O.gas ? 1 : 0.2) * Math.max(0.15, 1 - gap / 150), spin: O.spinning && gap < 40, nos: O.nosOn && gap < 40, limiter: O.limiter });
 
       warpFlash = Math.max(0, warpFlash - dt * 2.5);
-      rend.frame({ player: P, opp: O, finish, phase, tree, t: phase === 'race' ? raceT : 0, units, flash, msg, quantum, warpFlash, track, crashed, tooFast });
+      rend.frame({ player: P, opp: O, finish, phase, tree, t: phase === 'race' ? raceT : 0, units, flash, msg, quantum, warpFlash, track, crashed, tooFast, labels: spectate ? [spectate.nameA.split(' ')[0], spectate.nameB.split(' ')[0]] : null });
       raf = requestAnimationFrame(loop);
     };
     const start = () => { last = performance.now(); raf = requestAnimationFrame(loop); };
@@ -208,12 +221,21 @@ export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units,
   return (
     <div className="race">
       <div className="race-hud-top">
-        <span className="vs-you">YOU</span>
+        <span className="vs-you">{spectate ? spectate.nameA : 'YOU'}</span>
         <span className="vs-mid">{road ? 'ROAD RACE' : 'vs'}</span>
         <span className="vs-them">{rival.name}</span>
       </div>
       <canvas ref={canvasRef} width={W} height={H} className="race-canvas" />
-      {road ? (
+      {spectate ? (
+        <div className="race-controls watch">
+          <div className="watch-info">
+            <span className="hl">WATCHING FROM THE STANDS</span>
+            <span>Your bet: <b>${spectate.bet.stake.toLocaleString('en-US')}</b> on <b className={spectate.bet.pick === 'a' ? 'cy' : 'pk'}>{spectate.bet.pick === 'a' ? spectate.nameA : spectate.nameB}</b> @ {spectate.bet.odds.toFixed(2)}</span>
+            <span>Pays ${Math.round(spectate.bet.stake * spectate.bet.odds).toLocaleString('en-US')} if they win</span>
+          </div>
+          <button className="pad pad-shift" onClick={() => { skipRef.current = true; }}>SKIP ▶▶</button>
+        </div>
+      ) : road ? (
         <div className="race-controls road">
           <button className={cls('left', 'pad-steer l')} {...bind('left')}>◀</button>
           <button className={cls('right', 'pad-steer r')} {...bind('right')}>▶</button>

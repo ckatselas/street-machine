@@ -266,3 +266,27 @@ h2.sub.left { align-self: flex-start; margin-top: 4px; }
 .mini { font-size: 7px; padding: 8px 6px; min-height: 32px; background: var(--pink); color: #12001f; border: 0; box-shadow: 2px 2px 0 #000; white-space: nowrap; }
 .mini.alt { background: var(--cyan); }
 .mini:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 #000; }
+
+/* spectator controls */
+.race-controls.watch { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+.watch-info { display: flex; flex-direction: column; gap: 8px; font-size: 9px; text-align: center; padding: 8px; background: var(--panel); border: 2px solid #3a1a6a; }
+.watch-info .cy { color: var(--cyan); } .watch-info .pk { color: var(--pink); }
+
+/* side bets */
+.sidebet { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; align-items: center; background: var(--panel); border: 2px solid var(--yellow); padding: 10px 6px; box-shadow: 4px 4px 0 #000; }
+.sb-side { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 8px; }
+.sb-side .carpic { width: 100%; }
+.sb-mid { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--pink); font-size: 10px; }
+.sb-mid small { font-size: 6px; color: var(--violet); }
+.odds { font-size: 12px; color: var(--green); }
+.odds.cy { color: var(--cyan); } .odds.pk { color: var(--pink); }
+.pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pick-card { background: var(--panel); border: 2px solid #3a1a6a; padding: 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 7px; box-shadow: 3px 3px 0 #000; }
+.pick-card .carpic { width: 100%; }
+.pick-card b { color: var(--yellow); font-size: 8px; text-align: center; }
+.pick-card small { color: var(--violet); font-size: 6px; text-align: center; }
+.pick-card .odds { font-size: 16px; }
+.pick-card.on.cyan { border-color: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
+.pick-card.on.pink { border-color: var(--pink); box-shadow: 0 0 10px var(--pink); }
+.pick-card.cyan .odds { color: var(--cyan); } .pick-card.pink .odds { color: var(--pink); }
+h2.sub small.fine { font-size: 6px; }

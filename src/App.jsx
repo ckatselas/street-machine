@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { MODELS, PARTS, PART_KEYS, PERF_KEYS, MOD_KEYS, RIVALS, QUARTER, HALF, PAINTS, PAINT_PRICE, COLORS, stockParts, stockOwned } from './game/data.js';
-import { newGame, load, save, wipe, activeCar, carValue, repairCost, carET, refreshDay, nextDay, rivalCar, betOptions, ownsPart, buyPart, installPart, sellPart, partSellPrice } from './game/store.js';
+import { newGame, load, save, wipe, activeCar, carValue, repairCost, carET, refreshDay, nextDay, rivalCar, betOptions, matchOdds, ownsPart, buyPart, installPart, sellPart, partSellPrice } from './game/store.js';
 import { buildSpec, MPH } from './game/physics.js';
 import { sideSpriteURL } from './game/sprites.js';
 import { Audio, Music, Sfx } from './game/audio.js';
@@ -38,6 +38,8 @@ export default function App() {
   const [screen, setScreen] = useState('title');
   const [toast, setToast] = useState(null);
   const [challenge, setChallenge] = useState(null); // { rival, stake, pinks, dist }
+  const [wager, setWager] = useState(null); // side bet: { bet, pick, stake, odds }
+  const [betResult, setBetResult] = useState(null);
   const [result, setResult] = useState(null);
   const [partCat, setPartCat] = useState('engine');
   const [partGroup, setPartGroup] = useState('perf');
@@ -118,6 +120,29 @@ export default function App() {
           <p className="fine">Tip: on iPhone, Share → Add to Home Screen to play full screen.</p>
         </div>
       </div>
+    );
+  }
+
+  // ── WATCH (side bet race) ───────────────────────────────
+  if (screen === 'watch' && wager) {
+    const A = rivalById(wager.bet.a), B = rivalById(wager.bet.b);
+    return (
+      <Race car={rivalCar(A)} rival={B} rivalCar={rivalCar(B)} dist={wager.bet.dist} units={g.units} autoShift={false}
+        spectate={{ nameA: A.name, nameB: B.name, skillA: A.skill, bet: wager }}
+        onDone={(res) => {
+          const winner = res.won ? 'a' : 'b';
+          const won = winner === wager.pick;
+          const payout = won ? Math.round(wager.stake * wager.odds) : 0;
+          update((n) => {
+            n.money += payout;
+            n.sideBets = (n.sideBets || []).filter((x) => x.id !== wager.bet.id);
+            n.log.unshift(won ? `Side bet came in: +${money(payout - wager.stake)} on ${(winner === 'a' ? A : B).name}.` : `Lost a ${money(wager.stake)} side bet.`);
+            n.log = n.log.slice(0, 12);
+          });
+          setBetResult({ ...res, wager, won, payout, A, B });
+          setScreen('betresult');
+          setTimeout(() => (won ? Sfx.win() : Sfx.lose()), 50);
+        }} />
     );
   }
 
@@ -479,7 +504,75 @@ export default function App() {
         })}
         {!g.diner.length && <p className="center">The diner's empty. Sleep it off and come back tomorrow.</p>}
       </div>
+      {(g.sideBets || []).length > 0 && <>
+        <h2 className="sub">SIDE BETS <small className="fine">· watch the regulars race, back a winner</small></h2>
+        <div className="list">
+          {(g.sideBets || []).map((bet) => {
+            const A = rivalById(bet.a), B = rivalById(bet.b), o = matchOdds(bet, rivalById);
+            return (
+              <button key={bet.id} className="sidebet" onClick={() => { Sfx.click(); setWager({ bet, pick: o.pA >= 0.5 ? 'a' : 'b', stake: Math.min(200, Math.max(50, Math.floor(g.money / 50) * 50)), odds: o.pA >= 0.5 ? o.a : o.b }); setScreen('sidebet'); }}>
+                <div className="sb-side"><CarPic car={rivalCar(A)} /><b>{A.name.split(' ')[0]}</b><span className="odds cy">{o.a.toFixed(2)}</span></div>
+                <div className="sb-mid"><span>VS</span><small>{bet.dist === QUARTER ? '¼ MILE' : '½ MILE'}</small></div>
+                <div className="sb-side"><CarPic car={rivalCar(B)} /><b>{B.name.split(' ')[0]}</b><span className="odds pk">{o.b.toFixed(2)}</span></div>
+              </button>
+            );
+          })}
+        </div>
+      </>}
       {g.beaten.filter((b) => b !== 'king').length < 6 && <p className="fine center">Beat {6 - g.beaten.filter((b) => b !== 'king').length} more different racers and the Midnight King will show.</p>}
+    </>, scene);
+  }
+
+  // ── SIDE BET SLIP ───────────────────────────────────────
+  if (screen === 'sidebet' && wager) {
+    const A = rivalById(wager.bet.a), B = rivalById(wager.bet.b), o = matchOdds(wager.bet, rivalById);
+    const pick = (p) => { Sfx.click(); setWager((w) => ({ ...w, pick: p, odds: p === 'a' ? o.a : o.b })); };
+    const stakes = [50, 100, 250, 500, 1000, 2500, 5000].filter((v) => v <= g.money);
+    const scene = <SceneView scene="startline" data={{ car: rivalCar(A), rival: rivalCar(B) }} />;
+    return wrap('SIDE BET', <>
+      <p className="center fine">{wager.bet.dist === QUARTER ? 'Quarter mile' : 'Half mile'} · odds are what you get back per $1, including your stake</p>
+      <div className="pick">
+        {[['a', A, o.a, o.pA], ['b', B, o.b, 1 - o.pA]].map(([k, r, odd, p]) => (
+          <button key={k} className={'pick-card' + (wager.pick === k ? ' on' : '') + (k === 'a' ? ' cyan' : ' pink')} onClick={() => pick(k)}>
+            <CarPic car={rivalCar(r)} />
+            <b>{r.name}</b>
+            <small>{MODELS[r.model].year} {MODELS[r.model].name}</small>
+            <span className="odds">{odd.toFixed(2)}</span>
+            <small>{p >= 0.5 ? 'Favourite' : 'Underdog'} · ~{Math.round(p * 100)}% to win</small>
+          </button>
+        ))}
+      </div>
+      <h2 className="sub">STAKE</h2>
+      <div className="seg wrap">
+        {stakes.map((v) => <button key={v} className={wager.stake === v ? 'on' : ''} onClick={() => { Sfx.click(); setWager((w) => ({ ...w, stake: v })); }}>{money(v)}</button>)}
+      </div>
+      {!stakes.length && <p className="bad center">You need at least $50 to bet.</p>}
+      <p className="center">Win pays <b className="hl">{money(wager.stake * wager.odds)}</b> ({money(wager.stake * wager.odds - wager.stake)} profit)</p>
+      <button className="btn big go" disabled={!stakes.length || wager.stake > g.money} onClick={() => {
+        Audio.unlock(); Sfx.cash();
+        update((n) => { n.money -= wager.stake; });
+        setScreen('watch');
+      }}>PLACE BET & WATCH</button>
+      <button className="btn alt" onClick={() => go('diner')}>BACK</button>
+    </>, scene);
+  }
+
+  // ── SIDE BET RESULT ─────────────────────────────────────
+  if (screen === 'betresult' && betResult) {
+    const r = betResult, k = g.units === 'kmh' ? 3.6 : MPH, u = g.units === 'kmh' ? 'KM/H' : 'MPH';
+    const winner = r.won === (r.wager.pick === 'a') ? (r.wager.pick === 'a' ? r.A : r.B) : (r.wager.pick === 'a' ? r.B : r.A);
+    const scene = <SceneView scene="board" data={{ result: { pET: r.pET, oET: r.oET, won: r.pET <= r.oET }, trapP: `${Math.round(r.pTrap * k)} ${u}`, trapO: `${Math.round(r.oTrap * k)} ${u}`, labels: [r.A.name.split(' ')[0].toUpperCase(), r.B.name.split(' ')[0].toUpperCase()] }} />;
+    return wrap(r.won ? 'YOU CASHED IN!' : 'BET LOST', <>
+      <div className={'result-banner ' + (r.won ? 'win' : 'lose')}>{r.won ? '+' + money(r.payout) : '−' + money(r.wager.stake)}</div>
+      <p className="center"><b className="hl">{winner.name}</b> took it.</p>
+      <table className="timeslip">
+        <thead><tr><th>TIME SLIP</th><th>{r.A.name.split(' ')[0].toUpperCase()}</th><th>{r.B.name.split(' ')[0].toUpperCase()}</th></tr></thead>
+        <tbody>
+          <tr><td>E.T.</td><td>{r.pET >= 99 ? 'DNF' : r.pET.toFixed(3)}</td><td>{r.oET >= 99 ? 'DNF' : r.oET.toFixed(3)}</td></tr>
+          <tr><td>TRAP {u}</td><td>{Math.round(r.pTrap * k)}</td><td>{Math.round(r.oTrap * k)}</td></tr>
+        </tbody>
+      </table>
+      <button className="btn big" onClick={() => go('diner')}>BACK TO THE DINER</button>
     </>, scene);
   }
 
