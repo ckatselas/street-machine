@@ -43,6 +43,7 @@ export default function App() {
   const [result, setResult] = useState(null);
   const [partCat, setPartCat] = useState('engine');
   const [partGroup, setPartGroup] = useState('perf');
+  const [garageTab, setGarageTab] = useState('health');
   const sunHeld = useRef(false); // secret: hold the sun while tapping NEW GAME
   const sunUpAt = useRef(0);       // when the sun was last released (iOS can cancel a held touch)
   const newHandled = useRef(false); // stops a touch-triggered NEW GAME firing twice
@@ -304,73 +305,85 @@ export default function App() {
         </>}
       </SceneView>
     );
+    const tab = car ? garageTab : 'stable';
+    const healthKeys = car ? WEAR_KEYS.filter((k) => wears(car, k)) : [];
+    const alerts = car ? healthKeys.filter((k) => failChance(car, k) > 0 || isBroken(car, k)).length : 0;
     return wrap('GARAGE', <>
       {car && <>
-        <div className="panel">
-          <div className="hero-name">{MODELS[car.model].year} {MODELS[car.model].make} {MODELS[car.model].name}</div>
+        <div className="panel slim garage-head">
+          <div className="gh-top">
+            <span className="hero-name">{MODELS[car.model].year} {MODELS[car.model].name}</span>
+            <span className="gh-body">BODY {Math.round(car.condition * 100)}% <Bar v={car.condition} col={car.condition > 0.6 ? 'var(--green)' : 'var(--yellow)'} /></span>
+          </div>
           <Stats car={car} units={g.units} />
-          <div className="cond">Body {Math.round(car.condition * 100)}% <Bar v={car.condition} col={car.condition > 0.6 ? 'var(--green)' : 'var(--yellow)'} /></div>
-          <h2 className="sub left">PARTS HEALTH</h2>
-          <div className="health">
-            {WEAR_KEYS.filter((k) => wears(car, k)).map((k) => {
-              const w = wearOf(car, k), risk = failChance(car, k), broken = isBroken(car, k);
-              const tierName = PARTS[k].tiers[car.parts[k] || 0].name;
-              return (
-                <div key={k} className={'hrow' + (broken ? ' broken' : risk ? ' risky' : '')}>
-                  <div className="hinfo">
-                    <span>{LABEL[k]} <small>{tierName}</small></span>
-                    <div className="hbar"><Bar v={w} col={w > 0.6 ? 'var(--green)' : w > 0.4 ? 'var(--yellow)' : 'var(--red)'} /><b>{broken ? 'BROKEN' : `${Math.round(w * 100)}%`}</b></div>
-                    {risk > 0 && <small className="badtxt">{Math.round(risk * 100)}% chance to fail next race</small>}
-                  </div>
-                  <div className="hbtns">
-                    {canRepair(car, k) && <button className="mini" onClick={() => {
-                      const c = repairCostPart(car, k);
-                      if (g.money < c) return say('Not enough cash for that repair.', true);
-                      Sfx.buy(); update((n) => { n.money -= c; setWear(activeCar(n), k, 0.9); }); say(`${LABEL[k]} rebuilt to 90%.`);
-                    }}>FIX {money(repairCostPart(car, k))}</button>}
-                    {w < 1 && <button className="mini alt" onClick={() => {
-                      const c = replaceCostPart(car, k);
-                      if (g.money < c) return say('Not enough cash for a new one.', true);
-                      Sfx.buy(); update((n) => { n.money -= c; setWear(activeCar(n), k, 1); }); say(`Brand-new ${LABEL[k].toLowerCase()} fitted.`);
-                    }}>NEW {money(replaceCostPart(car, k))}</button>}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          <p className="fine">Repairs rebuild a part to 90%. Parts under 20% are too far gone to fix and must be replaced.</p>
-          <div className="parts-list">
-            <div className="pl-head">PERFORMANCE</div>
-            {PERF_KEYS.map((k) => <div key={k}><span>{PARTS[k].label}</span><b className={car.parts[k] ? 'hl' : ''}>{PARTS[k].tiers[car.parts[k] || 0].name}</b></div>)}
-            <div className="pl-head">MODS</div>
-            {MOD_KEYS.map((k) => <div key={k}><span>{PARTS[k].label}</span><b className={car.parts[k] ? 'hl' : ''}>{PARTS[k].tiers[car.parts[k] || 0].name}</b></div>)}
-          </div>
-          <div className="row-btns">
-            <button className="btn" disabled={car.condition >= 1} onClick={() => {
-              const c = repairCost(car);
-              if (g.money < c) return say('Not enough cash for repairs.', true);
-              Sfx.buy(); update((n) => { n.money -= c; activeCar(n).condition = 1; }); say('Good as new!');
-            }}>BODY REPAIR {car.condition < 1 ? money(repairCost(car)) : ''}</button>
-            <button className="btn alt" onClick={() => go('paint')}>PAINT</button>
-            <button className="btn alt wide" onClick={() => go('parts')}>PARTS & MODS</button>
-            <button className="btn danger" onClick={() => twoTap('sell', () => {
-              const v = carValue(car);
-              Sfx.cash(); update((n) => { n.money += v; n.cars = n.cars.filter((c) => c.id !== car.id); n.active = n.cars[0]?.id || null; });
-              say(`Sold for ${money(v)}.`);
-            })}>{armed === 'sell' ? 'SURE? TAP AGAIN' : `SELL ${money(carValue(car))}`}</button>
-          </div>
+        </div>
+        <div className="actions">
+          <button className="act" disabled={car.condition >= 1} onClick={() => {
+            const c = repairCost(car);
+            if (g.money < c) return say('Not enough cash for repairs.', true);
+            Sfx.buy(); update((n) => { n.money -= c; activeCar(n).condition = 1; }); say('Good as new!');
+          }}>BODY<small>{car.condition < 1 ? money(repairCost(car)) : 'OK'}</small></button>
+          <button className="act alt" onClick={() => go('paint')}>PAINT<small>{money(PAINT_PRICE)}</small></button>
+          <button className="act alt" onClick={() => go('parts')}>PARTS<small>& MODS</small></button>
+          <button className="act danger" onClick={() => twoTap('sell', () => {
+            const v = carValue(car);
+            Sfx.cash(); update((n) => { n.money += v; n.cars = n.cars.filter((c) => c.id !== car.id); n.active = n.cars[0]?.id || null; });
+            say(`Sold for ${money(v)}.`);
+          })}>{armed === 'sell' ? 'SURE?' : 'SELL'}<small>{money(carValue(car))}</small></button>
         </div>
       </>}
-      {g.cars.length > 1 && <h2 className="sub">YOUR STABLE</h2>}
-      <div className="list">
-        {g.cars.filter((c) => c.id !== g.active).map((c) => (
-          <button key={c.id} className="row car-row" onClick={() => { Sfx.click(); update((n) => { n.active = c.id; }); }}>
+      <div className="seg">
+        {car && <button className={tab === 'health' ? 'on' : ''} onClick={() => { Sfx.click(); setGarageTab('health'); }}>HEALTH{alerts ? ` !${alerts}` : ''}</button>}
+        {car && <button className={tab === 'spec' ? 'on' : ''} onClick={() => { Sfx.click(); setGarageTab('spec'); }}>SPEC</button>}
+        <button className={tab === 'stable' ? 'on' : ''} onClick={() => { Sfx.click(); setGarageTab('stable'); }}>STABLE ({g.cars.length})</button>
+      </div>
+
+      {tab === 'health' && car && <>
+        <div className="list tight">
+          {healthKeys.map((k) => {
+            const w = wearOf(car, k), risk = failChance(car, k), broken = isBroken(car, k);
+            return (
+              <div key={k} className={'hrow' + (broken ? ' broken' : risk ? ' risky' : '')}>
+                <div className="hinfo">
+                  <span>{LABEL[k]} <small>{PARTS[k].tiers[car.parts[k] || 0].name}</small></span>
+                  <div className="hbar"><Bar v={w} col={w > 0.6 ? 'var(--green)' : w > 0.4 ? 'var(--yellow)' : 'var(--red)'} /><b className={broken || risk ? 'badtxt' : ''}>{broken ? 'BROKEN' : risk ? `${Math.round(w * 100)}% RISK ${Math.round(risk * 100)}%` : `${Math.round(w * 100)}%`}</b></div>
+                </div>
+                <div className="hbtns">
+                  {canRepair(car, k) && <button className="mini" onClick={() => {
+                    const c = repairCostPart(car, k);
+                    if (g.money < c) return say('Not enough cash for that repair.', true);
+                    Sfx.buy(); update((n) => { n.money -= c; setWear(activeCar(n), k, 0.9); }); say(`${LABEL[k]} rebuilt to 90%.`);
+                  }}>FIX<br />{money(repairCostPart(car, k))}</button>}
+                  {w < 1 && <button className="mini alt" onClick={() => {
+                    const c = replaceCostPart(car, k);
+                    if (g.money < c) return say('Not enough cash for a new one.', true);
+                    Sfx.buy(); update((n) => { n.money -= c; setWear(activeCar(n), k, 1); }); say(`Brand-new ${LABEL[k].toLowerCase()} fitted.`);
+                  }}>NEW<br />{money(replaceCostPart(car, k))}</button>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <p className="fine center">RISK = chance to fail next race. FIX rebuilds to 90%; under 20% needs NEW.</p>
+      </>}
+
+      {tab === 'spec' && car && (
+        <div className="spec-grid">
+          <div><div className="pl-head">PERFORMANCE</div>{PERF_KEYS.map((k) => <div key={k} className="sg-row"><span>{PARTS[k].label}</span><b className={car.parts[k] ? 'hl' : ''}>{PARTS[k].tiers[car.parts[k] || 0].name}</b></div>)}</div>
+          <div><div className="pl-head">MODS</div>{MOD_KEYS.map((k) => <div key={k} className="sg-row"><span>{PARTS[k].label}</span><b className={car.parts[k] ? 'hl' : ''}>{PARTS[k].tiers[car.parts[k] || 0].name}</b></div>)}</div>
+        </div>
+      )}
+
+      {tab === 'stable' && <div className="list tight">
+        {g.cars.map((c) => (
+          <button key={c.id} className={'row car-row' + (c.id === g.active ? ' active' : '')} onClick={() => { Sfx.click(); update((n) => { n.active = c.id; }); setGarageTab('health'); }}>
             <CarPic car={c} />
-            <div><b>{MODELS[c.model].name}</b><small>{carET(c).et.toFixed(2)}s · {Math.round(c.condition * 100)}% · worth {money(carValue(c))}</small></div>
-            <span className="go">DRIVE</span>
+            <div><b>{MODELS[c.model].name}</b><small>{carET(c).et.toFixed(2)}s · body {Math.round(c.condition * 100)}% · {money(carValue(c))}</small></div>
+            <span className="go">{c.id === g.active ? 'DRIVING' : 'DRIVE'}</span>
           </button>
         ))}
-      </div>
+        {!g.cars.length && <p className="center">Your garage is empty.</p>}
+      </div>}
       {!car && <button className="btn big" onClick={() => go('classifieds')}>BUY A CAR</button>}
     </>, scene);
   }

@@ -295,3 +295,25 @@ h2.sub small.fine { font-size: 6px; }
 .sidebet.road .sb-mid small { color: var(--orange); }
 .sb-mid small.hs { color: var(--red); animation: blinkA 1s steps(1) infinite; }
 .rival small.worn { color: var(--orange); font-size: 6px; }
+
+/* compact garage */
+.garage-head { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px; }
+.gh-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gh-top .hero-name { font-size: 9px; text-align: left; }
+.gh-body { display: flex; align-items: center; gap: 6px; font-size: 7px; color: var(--violet); min-width: 120px; }
+.gh-body .bar { width: 60px; flex: none; }
+.actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.act { background: var(--pink); color: #12001f; border: 0; padding: 10px 4px; font-size: 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 48px; box-shadow: 3px 3px 0 #000; }
+.act small { font-size: 6px; opacity: 0.8; }
+.act.alt { background: var(--cyan); } .act.danger { background: var(--red); color: #fff; }
+.act:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #000; }
+.list.tight { gap: 5px; }
+.list.tight .hrow { padding: 6px 8px; }
+.hinfo > span { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.hbtns { flex-direction: row; }
+.hbtns .mini { min-width: 58px; line-height: 1.5; padding: 5px 4px; }
+.spec-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; background: var(--panel); border: 2px solid var(--violet); padding: 10px; box-shadow: 4px 4px 0 #000; }
+.sg-row { display: flex; flex-direction: column; font-size: 7px; padding: 3px 0; border-bottom: 1px dashed #3a1a6a; }
+.sg-row span { color: var(--violet); font-size: 6px; }
+.row.car-row.active { border-color: var(--green); }
+.list.tight .car-row { padding: 8px; }
