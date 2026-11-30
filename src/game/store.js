@@ -10,7 +10,7 @@ const id = () => 'c' + (uid++).toString(36);
 
 export function newGame(secret = false) {
   const g = {
-    money: 2500,
+    money: secret ? 7500 : 2500, // secret DeLorean start comes with an extra $5k
     day: 1,
     rep: 0,
     wins: 0,
@@ -27,7 +27,7 @@ export function newGame(secret = false) {
     autoShift: false,
     sound: true,
     music: true,
-    log: [secret ? 'Day 1. You found the secret: a stainless DeLorean in the garage.' : 'Day 1. A rusty Nova, $2,500 and a dream.'],
+    log: [secret ? 'Day 1. You found the secret: a stainless DeLorean in the garage and $7,500 in the bank.' : 'Day 1. A rusty Nova, $2,500 and a dream.'],
   };
   g.active = g.cars[0].id;
   refreshDay(g);
