@@ -64,6 +64,9 @@ export default function App() {
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(null), 3000); return () => clearTimeout(t); }, [armed]);
   const twoTap = (key, fn) => { if (armed === key) { setArmed(null); fn(); } else { setArmed(key); Sfx.click(); } };
 
+  // every screen opens at the top, however you got there
+  useEffect(() => { window.scrollTo(0, 0); }, [screen]);
+
   // persist on every change
   useEffect(() => { if (g) save(g); }, [g]);
   useEffect(() => { Audio.setSettings({ sound: g?.sound ?? true, music: g?.music ?? true }); }, [g?.sound, g?.music]);
