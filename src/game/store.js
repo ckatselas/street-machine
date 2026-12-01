@@ -184,7 +184,9 @@ export function makeSideBets(g) {
     const [a, b] = Math.random() < 0.5 ? [p.a, p.b] : [p.b, p.a];
     // the last matchup of the day is often a high-stakes road race
     const road = bets.length === 2 ? Math.random() < 0.7 : Math.random() < 0.15;
-    bets.push({ id: id(), a: a.id, b: b.id, dist: Math.random() < 0.7 ? QUARTER : HALF, mode: road ? 'road' : 'drag' });
+    // road-only drivers (Zero Kelvin) never line up for a drag race
+    const forceRoad = a.roadOnly || b.roadOnly;
+    bets.push({ id: id(), a: a.id, b: b.id, dist: Math.random() < 0.7 ? QUARTER : HALF, mode: road || forceRoad ? 'road' : 'drag' });
   }
   g.sideBets = bets;
 }

@@ -519,10 +519,10 @@ export default function App() {
           const diff = et - mine;
           const rating = diff > 0.6 ? ['EASY', 'var(--green)'] : diff > -0.2 ? ['EVEN', 'var(--yellow)'] : diff > -1 ? ['HARD', 'var(--orange)'] : ['NO WAY', 'var(--red)'];
           return (
-            <button key={rid} className={'rival' + (r.boss ? ' boss' : r.legend ? ' legend' : r.tier === 5 ? ' gate' : '')} disabled={!car} onClick={() => { Sfx.click(); update((n) => rollPinks(n, activeCar(n), r)); setChallenge({ rival: r, stake: betOptions(g, r)[0] || 0, pinks: false, dist: QUARTER, mode: 'drag' }); setScreen('challenge'); }}>
+            <button key={rid} className={'rival' + (r.boss ? ' boss' : r.legend ? ' legend' : r.tier === 5 ? ' gate' : '')} disabled={!car} onClick={() => { Sfx.click(); update((n) => rollPinks(n, activeCar(n), r)); setChallenge({ rival: r, stake: betOptions(g, r)[0] || 0, pinks: false, dist: QUARTER, mode: r.roadOnly ? 'road' : 'drag' }); setScreen('challenge'); }}>
               <div className="rival-top"><b>{r.name}{r.legend ? ' ★' : r.tier === 5 && !r.boss ? ' ◆' : ''}</b><span style={{ color: rating[1] }}>{rating[0]}</span></div>
               <CarPic car={rc} />
-              <small>{MODELS[r.model].year} {MODELS[r.model].name}{g.beaten.includes(r.id) ? ' · beaten ✓' : ''}</small>
+              <small>{MODELS[r.model].year} {MODELS[r.model].name}{r.roadOnly ? ' · ROAD ONLY' : ''}{g.beaten.includes(r.id) ? ' · beaten ✓' : ''}</small>
               <em>“{r.lines[0]}”</em>
               {rivalRisks(g, r).length > 0 && <small className="worn">⚠ Worn: {rivalRisks(g, r).map(([k, c]) => `${LABEL[k]} ${Math.round(c * 100)}%`).join(' · ')} failure risk</small>}
             </button>
@@ -628,10 +628,11 @@ export default function App() {
       {nervous && challenge.pinks && <p className="fine center">{r.name.split(' ')[0]} looks nervous about your car, but agrees to race for pinks.</p>}
       <h2 className="sub">RACE TYPE</h2>
       <div className="seg">
-        <button className={challenge.mode !== 'road' && challenge.dist === QUARTER ? 'on' : ''} onClick={() => set({ dist: QUARTER, mode: 'drag' })}>¼ MILE</button>
-        <button className={challenge.mode !== 'road' && challenge.dist === HALF ? 'on' : ''} onClick={() => set({ dist: HALF, mode: 'drag' })}>½ MILE</button>
+        {!r.roadOnly && <button className={challenge.mode !== 'road' && challenge.dist === QUARTER ? 'on' : ''} onClick={() => set({ dist: QUARTER, mode: 'drag' })}>¼ MILE</button>}
+        {!r.roadOnly && <button className={challenge.mode !== 'road' && challenge.dist === HALF ? 'on' : ''} onClick={() => set({ dist: HALF, mode: 'drag' })}>½ MILE</button>}
         <button className={'road' + (challenge.mode === 'road' ? ' on' : '')} onClick={() => set({ mode: 'road' })}>ROAD RACE</button>
       </div>
+      {r.roadOnly && <p className="fine center">{r.name} doesn't do straight lines. Road races only.</p>}
       {challenge.mode === 'road' && <p className="warn">Road race: 1.5 miles of bends. Win pays <b>DOUBLE</b>. Hit the barrier and you lose the bet and wreck the car — and the cops patrol these roads.</p>}
       <h2 className="sub">STAKES</h2>
       <div className="seg wrap">

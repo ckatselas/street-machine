@@ -302,7 +302,7 @@ export const RIVALS = [
     lines: ['So you beat the King. Cute. Now meet the people he was scared of.', 'I drive this thing backwards faster than you drive forwards.'] },
   { id: 'phantom', name: 'The Stainless Phantom', tier: 6, legend: true, model: 'delorean', parts: { engine: 3, induction: 4, exhaust: 2, tires: 3, trans: 2, nitrous: 2, weight: 2, kit: 3, aero: 3, wheels: 3, hood: 3, suspension: 3 }, skill: 0.96, bank: 80000, color: 'steel',
     lines: ['Nobody sees me coming. Nobody sees me leave.', 'Stainless steel doesn\'t rust. Neither do I.'] },
-  { id: 'kelvin', name: 'Zero Kelvin', tier: 6, legend: true, model: 'countach', parts: { engine: 3, induction: 3, exhaust: 2, tires: 3, trans: 2, nitrous: 1, weight: 1, aero: 3, kit: 3, wheels: 3, suspension: 3 }, skill: 0.97, bank: 100000, color: 'white',
+  { id: 'kelvin', name: 'Zero Kelvin', tier: 6, legend: true, roadOnly: true, model: 'countach', parts: { engine: 3, induction: 3, exhaust: 2, tires: 3, trans: 2, nitrous: 1, weight: 1, aero: 3, kit: 3, wheels: 3, suspension: 3 }, skill: 0.97, bank: 100000, color: 'white',
     lines: ['Absolute zero. That\'s your chance tonight.', 'The fastest thing on these streets. Ask anyone still breathing hard.'] },
   { id: 'king', name: 'THE MIDNIGHT KING', tier: 5, model: 'countach', parts: { engine: 3, induction: 1, exhaust: 2, tires: 3, trans: 2, aero: 3, kit: 2 }, skill: 0.93, bank: 50000, color: 'grape', boss: true,
     lines: ['Nobody has taken my crown. Nobody ever will.', 'Race for pinks or don\'t waste my night.'] },
