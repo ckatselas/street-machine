@@ -332,3 +332,4 @@ h2.sub small.fine { font-size: 6px; }
 .oddsbox span { font-size: 6px; color: var(--violet); }
 .oddsbox b { font-size: 9px; color: var(--yellow); }
 .oddsbox b.odds { font-size: 14px; color: var(--green); }
+.fine.build { opacity: 0.6; margin: 0; }

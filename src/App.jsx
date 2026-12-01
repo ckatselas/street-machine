@@ -122,6 +122,8 @@ export default function App() {
           <p className="hint blink">TAP TO START · SOUND ON</p>
           <a className="catalog-link" href="./catalog.html">🚗 CAR CATALOG</a>
           <p className="fine">Tip: on iPhone, Share → Add to Home Screen to play full screen.</p>
+          {/* eslint-disable-next-line no-undef */}
+          <p className="fine build">build {typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev'}</p>
         </div>
       </div>
     );

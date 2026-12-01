@@ -4,8 +4,12 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 
 // base: './' keeps every asset path relative, so the build works on
 // GitHub Pages under https://<user>.github.io/<repo>/ without changes.
+// Build label shown on the title screen: the commit on CI, otherwise the build time
+const BUILD = (process.env.GITHUB_SHA || '').slice(0, 7) || new Date().toISOString().slice(0, 16).replace('T', ' ');
+
 export default defineConfig(({ mode }) => ({
   base: './',
+  define: { __BUILD__: JSON.stringify(BUILD) },
   plugins: mode === 'single' ? [react(), viteSingleFile()] : [react()],
   build: {
     target: 'es2019',
