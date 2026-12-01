@@ -55,13 +55,13 @@ export const MODELS = {
   mclarenf1: {
     name: 'F1', make: 'McLaren', year: 1992, price: 970000, rare: true,
     hp: 618, peak: 7400, redline: 7500, kg: 1140, gears: [3.23, 2.19, 1.71, 1.39, 1.16, 0.93], final: 2.37, drive: 'RWD', cda: 0.6, cyl: 12,
-    side: 'mid', rear: { w: 46, lights: 'grille', spoiler: 'lip' }, color: 'white',
+    side: 'mid', rear: { w: 46, lights: 'grille', spoiler: 'lip' }, color: 'pearl',
     blurb: 'Carbon-fibre tub, a central driving seat, a 6.1-litre V12 behind you and gold foil lining the engine bay. Only 106 were ever built, and this one is not for sale.',
   },
   gtho: {
     name: 'Falcon XY GTHO Phase III', make: 'Ford', year: 1971, price: 120000, rare: true,
     hp: 300, peak: 5400, redline: 6150, kg: 1524, gears: [2.78, 1.93, 1.36, 1.0], final: 3.5, drive: 'RWD', cda: 0.84, cyl: 8,
-    side: 'sedan', rear: { w: 44, lights: 'square', spoiler: 'duck' }, color: 'vermilion',
+    side: 'sedan', rear: { w: 44, lights: 'square', spoiler: 'duck' }, color: 'gtored',
     blurb: 'The 1971 Bathurst homologation special: 351 Cleveland, Top Loader four-speed, 6,150 rpm limiter. Only 300 were built, it cost about $5,250 new, and it was once called the fastest four-door on earth.',
   },
   falcon: {
@@ -132,6 +132,9 @@ export const COLORS = {
   silverblue: { body: '#8ea3c4', dark: '#4e5f80', lite: '#d3e0f5', accent: '#283a5e' },
   yellow: { body: '#ffd21f', dark: '#b08a00', lite: '#fff2a0' },
   guards: { body: '#c8102e', dark: '#7a0a1c', lite: '#ff6a7e' },
+  gtored: { body: '#cc1a1a', dark: '#7a0b0b', lite: '#ff6a5c', accent: '#14141c' },
+  // pearlescent white: shimmers pink → cyan across the body
+  pearl: { body: '#f3eef6', dark: '#b7aec8', lite: '#ffffff', pearl: true },
   vermilion: { body: '#e8471c', dark: '#8f230a', lite: '#ff9466', accent: '#14141c' },
   espgrey: { body: '#9aa0aa', dark: '#5e636e', lite: '#d6dbe3' },
   burntorange: { body: '#c8561e', dark: '#7e300c', lite: '#f0965e' },
@@ -152,6 +155,7 @@ export const PAINTS = [
   { id: 'black', name: 'Midnight Black' },
   { id: 'white', name: 'Miami White' },
   { id: 'red', name: 'Rosso Red' },
+  { id: 'pearl', name: 'Pearl White' },
 ];
 export const PAINT_PRICE = 400;
 
@@ -315,9 +319,9 @@ export const RIVALS = [
     lines: ['So you beat the King. Cute. Now meet the people he was scared of.', 'I drive this thing backwards faster than you drive forwards.'] },
   { id: 'phantom', name: 'The Stainless Phantom', tier: 6, legend: true, model: 'delorean', parts: { engine: 3, induction: 4, exhaust: 2, tires: 3, trans: 2, nitrous: 2, weight: 2, kit: 3, aero: 3, wheels: 3, hood: 3, suspension: 3 }, skill: 0.96, bank: 80000, color: 'steel',
     lines: ['Nobody sees me coming. Nobody sees me leave.', 'Stainless steel doesn\'t rust. Neither do I.'] },
-  { id: 'robbo', name: 'Robbo', tier: 6, legend: true, model: 'gtho', parts: { engine: 3, induction: 2, exhaust: 2, tires: 3, trans: 2, nitrous: 2, weight: 2, kit: 1, suspension: 3, wheels: 3 }, skill: 0.95, bank: 70000, color: 'vermilion',
+  { id: 'robbo', name: 'Robbo', tier: 6, legend: true, model: 'gtho', parts: { engine: 3, induction: 2, exhaust: 2, tires: 3, trans: 2, nitrous: 2, weight: 2, kit: 1, suspension: 3, wheels: 3 }, skill: 0.95, bank: 70000, color: 'gtored',
     lines: ['Had this beast since Bathurst week. Never been beaten on a Saturday night.', 'Get a dog up ya, mate. That was a hiding.'] },
-  { id: 'kelvin', name: 'Zero Kelvin', tier: 6, legend: true, roadOnly: true, model: 'mclarenf1', parts: { engine: 1, exhaust: 2, tires: 3, trans: 2, aero: 3, kit: 2, wheels: 3, suspension: 2 }, skill: 0.97, bank: 100000, color: 'white',
+  { id: 'kelvin', name: 'Zero Kelvin', tier: 6, legend: true, roadOnly: true, model: 'mclarenf1', parts: { engine: 1, exhaust: 2, tires: 3, trans: 2, aero: 3, kit: 2, wheels: 3, suspension: 2 }, skill: 0.97, bank: 100000, color: 'pearl',
     lines: ['Absolute zero. That\'s your chance tonight.', 'The fastest thing on these streets. Ask anyone still breathing hard.'] },
   { id: 'king', name: 'THE MIDNIGHT KING', tier: 5, model: 'countach', parts: { engine: 3, induction: 1, exhaust: 2, tires: 3, trans: 2, aero: 3, kit: 2 }, skill: 0.93, bank: 50000, color: 'grape', boss: true,
     lines: ['Nobody has taken my crown. Nobody ever will.', 'Race for pinks or don\'t waste my night.'] },

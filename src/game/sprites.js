@@ -177,7 +177,7 @@ const P = {
 function paint(colorId) {
   const c = COLORS[colorId] || COLORS.red;
   const body = hex(c.body), dark = hex(c.dark), lite = hex(c.lite);
-  return { body, dark, lite, mid: mix(body, dark, 0.5), deep: mix(dark, [0, 0, 0], 0.35), accent: c.accent ? hex(c.accent) : null, twoTone: c.twoTone, brushed: c.brushed };
+  return { body, dark, lite, mid: mix(body, dark, 0.5), deep: mix(dark, [0, 0, 0], 0.35), accent: c.accent ? hex(c.accent) : null, twoTone: c.twoTone, brushed: c.brushed, pearl: c.pearl };
 }
 
 const look = (car, k) => PARTS[k].tiers[car.parts?.[k] || 0].look || null;
@@ -214,6 +214,15 @@ function drawWheel(px, cx, cy, style, dark, gold) {
     }
     px.set(cx + x, cy + y, c, 3);
   }
+}
+
+// Pearlescent paint: a pink → lilac → cyan sweep along the car, banded by height, with the odd sparkle
+const PEARL_STOPS = [[255, 205, 232], [226, 210, 255], [196, 238, 255], [255, 236, 214]];
+function pearlTint(c, fx, y) {
+  const t = Math.min(0.999, Math.max(0, fx * 0.85 + ((y % 6) / 6) * 0.15)) * (PEARL_STOPS.length - 1);
+  const i = Math.floor(t), tint = mix(PEARL_STOPS[i], PEARL_STOPS[i + 1], t - i);
+  const out = mix(c, tint, 0.42);
+  return ((Math.round(fx * 997) * 31 + y * 17) % 53 === 0) ? [255, 255, 255] : out;
 }
 
 const cache = new Map();
@@ -257,6 +266,7 @@ export function sideSprite(car) {
     else if (ly >= 27) c = p.dark;
     else if (ly > crease + 1) c = mix(p.body, p.dark, 0.25);
     if (p.brushed && ly > 1 && ly % 2 === 0 && (x * 13 + ly * 7) % 9 < 2) c = mix(c, p.lite, 0.6);
+    if (p.pearl) c = pearlTint(c, x / px.w, ly);
     px.set(x, y, c, 1);
   }
   const tt = fxs('twotone')[0];
@@ -425,6 +435,7 @@ export function rearSprite(car) {
     let c = p.body;
     if (px.tag(x, y - 1) !== 1) c = p.lite; else if (y >= bottom - 3) c = p.dark; else if (x <= x0 + 1 || x >= x0 + w - 2) c = p.mid;
     if (p.brushed && y % 2 === 0 && (x * 7 + y) % 5 < 2) c = mix(c, p.lite, 0.5);
+    if (p.pearl) c = pearlTint(c, x / W, y);
     px.set(x, y, c, 1);
   }
   if (p.twoTone || R.lower) for (let y = belt + 9; y < H; y++) for (let x = 0; x < W; x++) if (px.tag(x, y) === 1) px.set(x, y, R.lower || [40, 40, 52], 1);
