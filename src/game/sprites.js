@@ -106,6 +106,12 @@ const P = {
     wheels: [20, 90], wheel: 'rally', bumper: 'body', lamp: 'rect', crease: 20, doors: [51, 76], handle: 54, stockSpoiler: 'duck',
     fx: [{ t: 'stripe', y: 25 }],
   },
+  gtho: { // XY Falcon GTHO: long early-70s sedan, rounded roof, hip kick, twin bonnet scoops, blacked-out bonnet, side stripe, chrome, steel wheels
+    body: [[2, 29], [1, 19], [3, 15], [24, 14], [33, 7.5], [64, 7.5], [74, 14], [104, 15], [108, 16], [110, 20], [110, 29]],
+    glass: [[[36, 13.5], [38, 9], [50, 9], [50, 13.5]], [[52, 13.5], [52, 9], [63, 9], [71, 14]]],
+    wheels: [21, 89], wheel: 'rally', bumper: 'chrome', lamp: 'round', crease: 19, doors: [33, 51, 76], handle: 54, stockSpoiler: 'duck',
+    fx: [{ t: 'hoodBlack', x1: 76, x2: 104 }, { t: 'bulge', x: 82, w: 5 }, { t: 'bulge', x: 92, w: 5 }, { t: 'stripe', y: 21 }, { t: 'dam' }, { t: 'trim', y: 26 }],
+  },
   falcon: { // XE Falcon ESP: big square-cut four-door sedan, upright glasshouse, charcoal lower, boot lip, alloys
     body: [[2, 29], [1, 18], [3, 15], [27, 14], [35, 7], [67, 7], [77, 14], [104, 15], [108, 16], [110, 20], [110, 29]],
     glass: [[[37, 13.5], [39, 8.5], [51, 8.5], [51, 13.5]], [[53, 13.5], [53, 8.5], [66, 8.5], [74, 14]]],
@@ -298,6 +304,7 @@ export function sideSprite(car) {
   if (!hood) {
     fxs('shaker').forEach((f) => { const y = topY(f.x); px.rect(bx(f.x), y - 4, f.w, 4, [24, 24, 32], 1); px.rect(bx(f.x), y - 4, f.w, 1, [80, 80, 96], 1); px.rect(bx(f.x + f.w - 2), y - 3, 2, 2, [0, 0, 0], 1); });
     fxs('bulge').forEach((f) => { const y = topY(f.x); px.poly([[bx(f.x), y + 1], [bx(f.x + 3), y - 2], [bx(f.x + f.w), y - 2], [bx(f.x + f.w + 2), y + 1]], p.body, 1); });
+    fxs('hoodBlack').forEach((f) => { for (let lx = f.x1; lx <= f.x2; lx++) { const y = topY(lx); px.set(bx(lx), y, [20, 20, 28], 1); px.set(bx(lx), y + 1, [32, 32, 42], 1); } });
   }
 
   // doors, handle, gull-wing roof seam, mirror
@@ -375,6 +382,7 @@ const REAR = {
   delorean: { w: 54, roof: 0.56, low: true, lights: 'grille', bumper: 'black', glass: 'louvre' },
   transam: { w: 56, roof: 0.56, low: false, lights: 'blackout', bumper: 'body', glass: 'flat' },
   monte: { w: 56, roof: 0.6, low: false, lights: 'square', bumper: 'body', glass: 'flat' },
+  gtho: { w: 56, roof: 0.62, low: false, lights: 'square', bumper: 'chrome', glass: 'flat' },
   falcon: { w: 56, roof: 0.64, low: false, lights: 'fluted', bumper: 'black', glass: 'flat', lower: [56, 58, 68] },
   camaro: { w: 56, roof: 0.56, low: true, lights: 'bar', bumper: 'body', glass: 'hatch' },
   mustang: { w: 54, roof: 0.58, low: false, lights: 'cheese', bumper: 'body', glass: 'hatch' },

@@ -129,7 +129,7 @@ export function refreshDay(g) {
   const ids = Object.keys(MODELS);
   const list = [];
   const n = 5;
-  const pool = ids.filter((m) => m !== 'countach');
+  const pool = ids.filter((m) => m !== 'countach' && !MODELS[m].rare); // rare legend cars never turn up in the paper
   while (list.length < n) {
     const m = Math.random() < 0.12 ? pick(['testarossa', 'countach', 'p930']) : pick(pool);
     if (list.find((l) => l.model === m)) continue;
