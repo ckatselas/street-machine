@@ -326,3 +326,9 @@ h2.sub small.fine { font-size: 6px; }
 .race-controls.road .s small, .race-controls.road .d small { font-size: 6px; }
 .pad-brake { background: var(--red); color: #fff; font-size: 13px; }
 .race-controls.road .pad-shift.d { background: #b01890; color: #fff; }
+
+.oddsbox { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.oddsbox > div { background: var(--panel); border: 2px solid #3a1a6a; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; box-shadow: 3px 3px 0 #000; }
+.oddsbox span { font-size: 6px; color: var(--violet); }
+.oddsbox b { font-size: 9px; color: var(--yellow); }
+.oddsbox b.odds { font-size: 14px; color: var(--green); }

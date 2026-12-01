@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { MODELS, PARTS, PART_KEYS, PERF_KEYS, MOD_KEYS, RIVALS, QUARTER, HALF, PAINTS, PAINT_PRICE, COLORS, stockParts, stockOwned } from './game/data.js';
-import { newGame, load, save, wipe, activeCar, carValue, repairCost, carET, refreshDay, nextDay, rivalCar, betOptions, matchOdds, wearRival, freshRival, rivalCanRace, rivalRisks, regularsBeaten, kingReady, GATEKEEPERS, pinkRefuseChance, pinksRefused, rollPinks, refusalLine, ownsPart, buyPart, installPart, sellPart, partSellPrice } from './game/store.js';
+import { newGame, load, save, wipe, activeCar, carValue, repairCost, carET, refreshDay, nextDay, rivalCar, betOptions, matchOdds, wearRival, freshRival, rivalCanRace, rivalRisks, playerOdds, regularsBeaten, kingReady, GATEKEEPERS, pinkRefuseChance, pinksRefused, rollPinks, refusalLine, ownsPart, buyPart, installPart, sellPart, partSellPrice } from './game/store.js';
 import { buildSpec, MPH } from './game/physics.js';
 import { sideSpriteURL } from './game/sprites.js';
 import { Audio, Music, Sfx } from './game/audio.js';
@@ -162,7 +162,8 @@ export default function App() {
         onDone={(res) => {
           const r = challenge.rival;
           const road = challenge.mode === 'road';
-          const out = { ...res, rival: r, stake: challenge.stake, pinks: challenge.pinks, dist: challenge.dist, road, payout: road ? challenge.stake * 2 : challenge.stake, cops: 0, wonCar: null, lostCar: null };
+          const out = { ...res, rival: r, stake: challenge.stake, pinks: challenge.pinks, dist: challenge.dist, road, // winnings = stake x odds (profit), doubled for road races
+            payout: Math.round(challenge.stake * (challenge.odds - 1) * (road ? 2 : 1)), cops: 0, wonCar: null, lostCar: null };
           // cops roll up on ~1 in 9 street races
           if (Math.random() < (res.crashed ? 0.45 : road ? 0.2 : 0.11)) out.cops = (road ? 400 : 250) + Math.floor(Math.random() * 6) * 100;
           const wear = (res.crashed ? 0.25 + Math.random() * 0.1 : road ? 0.03 + Math.random() * 0.03 : 0.015 + Math.random() * 0.02) + res.limiterTime * 0.02;
@@ -616,6 +617,9 @@ export default function App() {
     const refused = pinksRefused(g, car, r);
     const nervous = !refused && pinkRefuseChance(g, car, r) > 0;
     const canRace = !broken.length && ((challenge.pinks && !refused) || (challenge.stake > 0 && challenge.stake <= g.money));
+    const po = playerOdds(g, car, r, challenge.mode === 'road' ? QUARTER : challenge.dist, challenge.mode || 'drag');
+    if (challenge.odds !== po.odds) setTimeout(() => setChallenge((c) => (c && c.odds !== po.odds ? { ...c, odds: po.odds } : c)), 0);
+    const profit = Math.round(challenge.stake * (po.odds - 1) * (challenge.mode === 'road' ? 2 : 1));
     const scene = <SceneView scene="startline" data={{ car, rival: rivalCar(r, g) }} />;
     return wrap('THE CHALLENGE', <>
       <div className="versus">
@@ -633,13 +637,19 @@ export default function App() {
         <button className={'road' + (challenge.mode === 'road' ? ' on' : '')} onClick={() => set({ mode: 'road' })}>ROAD RACE</button>
       </div>
       {r.roadOnly && <p className="fine center">{r.name} doesn't do straight lines. Road races only.</p>}
-      {challenge.mode === 'road' && <p className="warn">Road race: 1.5 miles of bends. Win pays <b>DOUBLE</b>. Hit the barrier and you lose the bet and wreck the car — and the cops patrol these roads.</p>}
+      {challenge.mode === 'road' && <p className="warn">Road race: 1.5 miles of bends. Winnings are <b>DOUBLED</b>. Hit the barrier and you lose the bet and wreck the car — and the cops patrol these roads.</p>}
+      <div className="oddsbox">
+        <div><span>YOUR ODDS</span><b className="odds">{po.odds.toFixed(2)}</b></div>
+        <div><span>WIN CHANCE</span><b>~{Math.round(po.p * 100)}%</b></div>
+        <div><span>{po.p >= 0.5 ? 'FAVOURITE' : 'UNDERDOG'}</span><b>{po.p >= 0.65 ? 'Easy money' : po.p >= 0.5 ? 'Slight edge' : po.p >= 0.3 ? 'Long shot' : 'Big upset'}</b></div>
+      </div>
       <h2 className="sub">STAKES</h2>
       <div className="seg wrap">
         {!r.boss && bets.map((b) => <button key={b} className={!challenge.pinks && challenge.stake === b ? 'on' : ''} onClick={() => set({ stake: b, pinks: false })}>{money(b)}</button>)}
         <button className={'pinks' + (challenge.pinks && !refused ? ' on' : '') + (refused ? ' refused' : '')} disabled={refused} onClick={() => set({ pinks: true })}>{refused ? 'PINKS REFUSED' : 'PINK SLIPS'}</button>
       </div>
       {!r.boss && !bets.length && !challenge.pinks && <p className="bad center">You can't cover the minimum bet. Pinks only.</p>}
+      {!challenge.pinks && challenge.stake > 0 && <p className="center">Win pays <b className="hl">+{money(profit)}</b>{challenge.mode === 'road' ? ' (road race: doubled)' : ''} · lose and you're out {money(challenge.stake)}</p>}
       {challenge.pinks && <p className="warn">Winner takes the loser's car — with every part and mod on it. You're putting up your {MODELS[car.model].name}.</p>}
       {broken.length > 0 && <p className="bad center">Your {broken.map((k) => LABEL[k].toLowerCase()).join(' and ')} {broken.length > 1 ? 'are' : 'is'} wrecked. Fix it in the garage before you race.</p>}
       {rivalRisks(g, r).length > 0 && <p className="fine center">Word is {r.name.split(' ')[0]}'s car is tired: {rivalRisks(g, r).map(([k, c]) => `${LABEL[k]} ${Math.round(c * 100)}%`).join(' · ')} chance to let go.</p>}

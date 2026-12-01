@@ -202,6 +202,24 @@ export function nextDay(g) {
 
 // Decimal betting odds for each side of a matchup (house keeps ~8%)
 const oddsCache = new Map();
+// Odds for YOUR race against a rival: your car (and its wear) vs theirs, simulated
+// with you modelled as a sharp-but-human driver. Same ~8% house edge as side bets.
+export const PLAYER_SKILL = 0.85;
+export function playerOdds(g, car, r, dist, mode) {
+  const rc = rivalCar(r, g);
+  const ck = 'p|' + JSON.stringify([car.model, car.parts, car.wear, Math.round(car.condition * 50), rc.wear, r.id, dist, mode]);
+  if (oddsCache.has(ck)) return oddsCache.get(ck);
+  const sP = buildSpec(car), sR = buildSpec(rc), rP = riskList(car), rR = riskList(rc);
+  const road = mode === 'road';
+  const N = road ? 40 : 80; let wins = 0;
+  for (let i = 0; i < N; i++) if (road ? simRoad(sP, sR, PLAYER_SKILL, r.skill, rP, rR) : simDrag(sP, sR, PLAYER_SKILL, r.skill, dist, rP, rR)) wins++;
+  const p = Math.min(0.95, Math.max(0.05, (wins + 1) / (N + 2)));
+  const odds = Math.min(12, Math.max(1.05, Math.round((0.92 / p) * 20) / 20));
+  const out = { p, odds };
+  oddsCache.set(ck, out);
+  return out;
+}
+
 export function matchOdds(bet, rivalById, g) {
   const ck = bet.id + JSON.stringify([g?.rivals?.[bet.a]?.wear, g?.rivals?.[bet.b]?.wear]);
   if (oddsCache.has(ck)) return oddsCache.get(ck);
