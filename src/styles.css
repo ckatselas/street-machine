@@ -241,7 +241,7 @@ h2.sub { font-size: 10px; color: var(--cyan); margin: 6px 0 0; }
 .title-screen .logo { pointer-events: none; }
 
 /* road-race controls: steer with the left thumb, gas/shift/N2O with the right */
-.race-controls.road { grid-template-columns: 1fr 1fr 1.3fr 0.9fr; grid-template-rows: 1fr 1fr; grid-template-areas: 'l r g s' 'l r g n'; gap: 8px; }
+.race-controls.road { grid-template-columns: 1.3fr 1fr 1fr 0.9fr; grid-template-rows: 1fr 1fr; grid-template-areas: 'g l r s' 'g l r n'; gap: 8px; }
 .race-controls.road .l { grid-area: l; } .race-controls.road .r { grid-area: r; }
 .race-controls.road .g { grid-area: g; } .race-controls.road .s { grid-area: s; font-size: 11px; } .race-controls.road .n { grid-area: n; }
 .pad-steer { background: var(--cyan); color: #00262c; font-size: 26px; font-family: system-ui; }

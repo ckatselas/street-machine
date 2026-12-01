@@ -251,9 +251,9 @@ export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units,
         </div>
       ) : road ? (
         <div className="race-controls road">
+          <button className={cls('gas', 'pad-gas g')} {...bind('gas')}>GAS<small>lift = brake</small></button>
           <button className={cls('left', 'pad-steer l')} {...bind('left')}>◀</button>
           <button className={cls('right', 'pad-steer r')} {...bind('right')}>▶</button>
-          <button className={cls('gas', 'pad-gas g')} {...bind('gas')}>GAS<small>lift = brake</small></button>
           <button className={cls('shift', 'pad-shift s')} {...bind('shift')}>{autoShift ? 'AUTO' : 'SHIFT'}</button>
           <button className={cls('nos', 'pad-nos n')} disabled={!hasNos} {...bind('nos')}>N₂O</button>
         </div>

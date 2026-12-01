@@ -20,7 +20,7 @@ Made for iPhone in portrait: tap controls, safe-area aware, and installable to t
 | SHIFT | → / S (drag), S / Shift (road) | Upshift (when the SHIFT light flashes) |
 | N₂O | N | Fire nitrous |
 
-**Road races:** ◀ ▶ steer (keyboard ← → or A/D). Lifting off the gas brakes, and the car shifts down by itself. A win pays double, but hitting the barrier at speed wrecks the car and loses the bet.
+**Road races:** GAS sits on the left like the drag race, with ◀ ▶ steering in the middle (keyboard ← → or A/D). Lifting off the gas brakes, and the car shifts down by itself. A win pays double, but hitting the barrier at speed wrecks the car and loses the bet.
 
 You can turn on an auto gearbox in Settings.
 
