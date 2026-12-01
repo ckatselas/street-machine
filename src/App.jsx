@@ -523,7 +523,7 @@ export default function App() {
             <button key={rid} className={'rival' + (r.boss ? ' boss' : r.legend ? ' legend' : r.tier === 5 ? ' gate' : '')} disabled={!car} onClick={() => { Sfx.click(); update((n) => rollPinks(n, activeCar(n), r)); setChallenge({ rival: r, stake: betOptions(g, r)[0] || 0, pinks: false, dist: QUARTER, mode: r.roadOnly ? 'road' : 'drag' }); setScreen('challenge'); }}>
               <div className="rival-top"><b>{r.name}{r.legend ? ' ★' : r.tier === 5 && !r.boss ? ' ◆' : ''}</b><span style={{ color: rating[1] }}>{rating[0]}</span></div>
               <CarPic car={rc} />
-              <small>{MODELS[r.model].year} {MODELS[r.model].name}{r.roadOnly ? ' · ROAD ONLY' : ''}{g.beaten.includes(r.id) ? ' · beaten ✓' : ''}</small>
+              <small>{MODELS[r.model].year} {MODELS[r.model].make} {MODELS[r.model].name}{r.roadOnly ? ' · ROAD ONLY' : ''}{g.beaten.includes(r.id) ? ' · beaten ✓' : ''}</small>
               <em>“{r.lines[0]}”</em>
               {rivalRisks(g, r).length > 0 && <small className="worn">⚠ Worn: {rivalRisks(g, r).map(([k, c]) => `${LABEL[k]} ${Math.round(c * 100)}%`).join(' · ')} failure risk</small>}
             </button>

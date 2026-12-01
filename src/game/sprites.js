@@ -106,6 +106,12 @@ const P = {
     wheels: [20, 90], wheel: 'rally', bumper: 'body', lamp: 'rect', crease: 20, doors: [51, 76], handle: 54, stockSpoiler: 'duck',
     fx: [{ t: 'stripe', y: 25 }],
   },
+  mclarenf1: { // McLaren F1: low smooth mid-engine teardrop, cab-forward glasshouse, roof intake, dihedral door, side intake, 5-spokes
+    body: [[2, 29], [1, 22], [3, 17], [22, 14], [34, 12], [44, 7.5], [62, 7.5], [78, 15], [104, 21], [110, 23], [110, 29]],
+    glass: [[[38, 12], [45, 8.5], [56, 8.5], [56, 12.5]], [[58, 12.5], [58, 8.5], [62, 8.5], [74, 14]]],
+    wheels: [22, 88], wheel: 'star5', bumper: 'body', lamp: 'aero', crease: 20, doors: [34, 78], handle: 38, stockSpoiler: 'lip',
+    fx: [{ t: 'roofScoop', x: 47, w: 9 }, { t: 'naca', x: 24, y: 18 }, { t: 'rub', y: 25, h: 1 }],
+  },
   gtho: { // XY Falcon GTHO: long early-70s sedan, rounded roof, hip kick, twin bonnet scoops, blacked-out bonnet, side stripe, chrome, steel wheels
     body: [[2, 29], [1, 19], [3, 15], [24, 14], [33, 7.5], [64, 7.5], [74, 14], [104, 15], [108, 16], [110, 20], [110, 29]],
     glass: [[[36, 13.5], [38, 9], [50, 9], [50, 13.5]], [[52, 13.5], [52, 9], [63, 9], [71, 14]]],
@@ -304,6 +310,7 @@ export function sideSprite(car) {
   if (!hood) {
     fxs('shaker').forEach((f) => { const y = topY(f.x); px.rect(bx(f.x), y - 4, f.w, 4, [24, 24, 32], 1); px.rect(bx(f.x), y - 4, f.w, 1, [80, 80, 96], 1); px.rect(bx(f.x + f.w - 2), y - 3, 2, 2, [0, 0, 0], 1); });
     fxs('bulge').forEach((f) => { const y = topY(f.x); px.poly([[bx(f.x), y + 1], [bx(f.x + 3), y - 2], [bx(f.x + f.w), y - 2], [bx(f.x + f.w + 2), y + 1]], p.body, 1); });
+    fxs('roofScoop').forEach((f) => { const y = topY(f.x + 2); px.poly([[bx(f.x), y + 1], [bx(f.x + 1), y - 3], [bx(f.x + f.w), y - 3], [bx(f.x + f.w + 1), y + 1]], p.body, 1); px.rect(bx(f.x + 1), y - 3, f.w - 1, 1, p.lite, 1); px.rect(bx(f.x + f.w - 1), y - 2, 2, 2, BLACKTRIM, 1); });
     fxs('hoodBlack').forEach((f) => { for (let lx = f.x1; lx <= f.x2; lx++) { const y = topY(lx); px.set(bx(lx), y, [20, 20, 28], 1); px.set(bx(lx), y + 1, [32, 32, 42], 1); } });
   }
 
@@ -382,6 +389,7 @@ const REAR = {
   delorean: { w: 54, roof: 0.56, low: true, lights: 'grille', bumper: 'black', glass: 'louvre' },
   transam: { w: 56, roof: 0.56, low: false, lights: 'blackout', bumper: 'body', glass: 'flat' },
   monte: { w: 56, roof: 0.6, low: false, lights: 'square', bumper: 'body', glass: 'flat' },
+  mclarenf1: { w: 58, roof: 0.42, low: true, lights: 'grille', bumper: 'body', glass: 'flat', scoop: true },
   gtho: { w: 56, roof: 0.62, low: false, lights: 'square', bumper: 'chrome', glass: 'flat' },
   falcon: { w: 56, roof: 0.64, low: false, lights: 'fluted', bumper: 'black', glass: 'flat', lower: [56, 58, 68] },
   camaro: { w: 56, roof: 0.56, low: true, lights: 'bar', bumper: 'body', glass: 'hatch' },
@@ -449,6 +457,7 @@ export function rearSprite(car) {
   if (pipes === 2) { px.rect(x0 + w - 12, bottom + 1, 3, 2, [160, 160, 176], 4); px.set(x0 + w - 11, bottom + 1, [40, 40, 40], 4); }
   if (kit === 'skirts' || kit === 'dam') px.rect(x0 + 1, bottom + 1, w - 2, 1, p.dark, 1);
   if (p.accent) px.rectOn(x0 + 1, belt + 1, w - 2, 1, p.accent, 1);
+  if (R.scoop) { px.rect(W / 2 - 4, roofTop - 3, 8, 3, p.body, 1); px.rect(W / 2 - 4, roofTop - 3, 8, 1, p.lite, 1); px.rect(W / 2 - 3, roofTop - 2, 6, 1, BLACKTRIM, 1); }
 
   if (quantum) { px.rect(x0 + 4, belt + 1, w - 8, 2, [0, 229, 255], 4); px.rect(x0 + 4, belt + 1, w - 8, 1, [200, 255, 255], 4); px.rect(x0 + 6, belt + 3, w - 12, 1, [255, 47, 208], 4); }
   const sp = look(car, 'aero') || d.stockSpoiler;

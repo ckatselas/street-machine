@@ -24,7 +24,7 @@ Made for iPhone in portrait: tap controls, safe-area aware, and installable to t
 
 You can turn on an auto gearbox in Settings.
 
-**The ladder:** 21 rivals across six tiers. Beat six different regulars, including at least one tier-5 gatekeeper (Johnny Blade, Dash Delgado or Lola Starburst), and the Midnight King shows up. Dethrone him and four Legends start turning up at the diner: The Stainless Phantom, Robbo in his 1971 Falcon XY GTHO Phase III, Mach Maria and Zero Kelvin (who only accepts road races).
+**The ladder:** 21 rivals across six tiers. Beat six different regulars, including at least one tier-5 gatekeeper (Johnny Blade, Dash Delgado or Lola Starburst), and the Midnight King shows up. Dethrone him and four Legends start turning up at the diner: The Stainless Phantom, Robbo in his 1971 Falcon XY GTHO Phase III, Mach Maria, and Zero Kelvin in a 1992 McLaren F1 (road races only). The GTHO and the F1 are never for sale: the only way to own one is to win it on pink slips.
 
 **Odds on your own races:** cash races pay the odds, not even money. Each matchup is simulated from your car (and its wear) against the rival's. Beat a favourite and you win big, while sure things pay little. Road-race winnings are doubled.
 

@@ -52,6 +52,12 @@ export const MODELS = {
     side: 'notch', rear: { w: 42, lights: 'square', spoiler: 'duck' }, color: 'white',
     blurb: 'Stock-car swagger for the street. Big trunk spoiler, bigger attitude.',
   },
+  mclarenf1: {
+    name: 'F1', make: 'McLaren', year: 1992, price: 970000, rare: true,
+    hp: 618, peak: 7400, redline: 7500, kg: 1140, gears: [3.23, 2.19, 1.71, 1.39, 1.16, 0.93], final: 2.37, drive: 'RWD', cda: 0.6, cyl: 12,
+    side: 'mid', rear: { w: 46, lights: 'grille', spoiler: 'lip' }, color: 'white',
+    blurb: 'Carbon-fibre tub, a central driving seat, a 6.1-litre V12 behind you and gold foil lining the engine bay. Only 106 were ever built, and this one is not for sale.',
+  },
   gtho: {
     name: 'Falcon XY GTHO Phase III', make: 'Ford', year: 1971, price: 120000, rare: true,
     hp: 300, peak: 5400, redline: 6150, kg: 1524, gears: [2.78, 1.93, 1.36, 1.0], final: 3.5, drive: 'RWD', cda: 0.84, cyl: 8,
@@ -311,7 +317,7 @@ export const RIVALS = [
     lines: ['Nobody sees me coming. Nobody sees me leave.', 'Stainless steel doesn\'t rust. Neither do I.'] },
   { id: 'robbo', name: 'Robbo', tier: 6, legend: true, model: 'gtho', parts: { engine: 3, induction: 2, exhaust: 2, tires: 3, trans: 2, nitrous: 2, weight: 2, kit: 1, suspension: 3, wheels: 3 }, skill: 0.95, bank: 70000, color: 'vermilion',
     lines: ['Had this beast since Bathurst week. Never been beaten on a Saturday night.', 'Get a dog up ya, mate. That was a hiding.'] },
-  { id: 'kelvin', name: 'Zero Kelvin', tier: 6, legend: true, roadOnly: true, model: 'countach', parts: { engine: 3, induction: 3, exhaust: 2, tires: 3, trans: 2, nitrous: 1, weight: 1, aero: 3, kit: 3, wheels: 3, suspension: 3 }, skill: 0.97, bank: 100000, color: 'white',
+  { id: 'kelvin', name: 'Zero Kelvin', tier: 6, legend: true, roadOnly: true, model: 'mclarenf1', parts: { engine: 1, exhaust: 2, tires: 3, trans: 2, aero: 3, kit: 2, wheels: 3, suspension: 2 }, skill: 0.97, bank: 100000, color: 'white',
     lines: ['Absolute zero. That\'s your chance tonight.', 'The fastest thing on these streets. Ask anyone still breathing hard.'] },
   { id: 'king', name: 'THE MIDNIGHT KING', tier: 5, model: 'countach', parts: { engine: 3, induction: 1, exhaust: 2, tires: 3, trans: 2, aero: 3, kit: 2 }, skill: 0.93, bank: 50000, color: 'grape', boss: true,
     lines: ['Nobody has taken my crown. Nobody ever will.', 'Race for pinks or don\'t waste my night.'] },
