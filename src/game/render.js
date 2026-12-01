@@ -247,6 +247,14 @@ export function createRenderer(canvas, playerCar, oppCar) {
         g.globalAlpha = 1;
       }
       const r = drawCar(g, ps, pLat, CAM_BACK, shake || P.offroad || crashed, P.nosOn, P.spinning, t);
+      if (P.braking) { // brake lights
+        g.fillStyle = 'rgba(255,60,80,0.95)';
+        const ly = r.y + r.h * 0.56, lh = Math.max(2, r.h * 0.11), lw = r.w * 0.26;
+        g.fillRect(r.x + r.w * 0.09, ly, lw, lh); g.fillRect(r.x + r.w * 0.91 - lw, ly, lw, lh);
+        g.globalAlpha = 0.3; g.fillStyle = '#ff2050';
+        g.fillRect(r.x + r.w * 0.05, ly - lh, lw + r.w * 0.08, lh * 3); g.fillRect(r.x + r.w * 0.87 - lw, ly - lh, lw + r.w * 0.08, lh * 3);
+        g.globalAlpha = 1;
+      }
       if (P.blown && Math.random() < 0.8) smoke.push({ x: r.x + r.w * (0.3 + Math.random() * 0.4), y: r.y + r.h * 0.2, r: 3, a: 0.9, dark: true });
       if ((P.spinning || P.sliding) && Math.random() < 0.9) {
         smoke.push({ x: r.x + r.w * 0.15, y: r.y + r.h - 3, r: 2, a: 0.8 });

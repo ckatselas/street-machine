@@ -132,6 +132,17 @@ export function revIdle(r, dt) {
   if (r.limiter) r.rpm = s.redline - 250 * Math.random();
 }
 
+// Manual downshift. Refused if the lower gear would over-rev the engine.
+export function shiftDown(r) {
+  if (r.shiftT > 0 || r.gear <= 0 || r.done || r.stuck) return false;
+  const s = r.spec;
+  const nextRpm = (r.v / 0.32) * s.gears[r.gear - 1] * s.final * (60 / (Math.PI * 2));
+  if (nextRpm > s.redline + 150) return 'overrev';
+  r.gear--;
+  r.shiftT = s.shiftTime * 0.8;
+  return true;
+}
+
 export function shiftUp(r) {
   if (r.shiftT > 0 || r.gear >= r.spec.gears.length - 1 || r.done) return false;
   r.gear++;

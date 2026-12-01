@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { buildSpec, newRacer, revIdle, step, shiftUp, fireNos, aiThink, makeAi } from '../game/physics.js';
+import { buildSpec, newRacer, revIdle, step, shiftUp, shiftDown, fireNos, aiThink, makeAi } from '../game/physics.js';
 import { createRenderer, W, H } from '../game/render.js';
 import { EngineVoice, Sfx, Music } from '../game/audio.js';
 import { PARTS } from '../game/data.js';
@@ -15,7 +15,7 @@ const ROAD_HALF = 5.6;
 export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units, autoShift, onDone, spectate = null }) {
   const skipRef = useRef(false);
   const canvasRef = useRef(null);
-  const input = useRef({ gas: false, shift: false, nos: false, left: false, right: false });
+  const input = useRef({ gas: false, shift: false, down: false, brake: false, nos: false, left: false, right: false });
   const [hasNos, setHasNos] = useState(false);
   const [pressed, setPressed] = useState({});
   const road = mode === 'road';
@@ -39,7 +39,7 @@ export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units,
       ...rollFailures(rivalCar, raceLen).map((f) => ({ ...f, r: O, name: nameO })),
     ];
     const failed = [], oppFailed = [];
-    let spinTime = 0, shifts = 0, nosUsed = false, failMsgUntil = 0;
+    let spinTime = 0, shifts = 0, nosUsed = false, failMsgUntil = 0, brakeTime = 0;
     const breakPart = (f) => {
       (f.r === P ? failed : oppFailed).push(f.k);
       msg = (f.name ? f.name.split(' ')[0].toUpperCase() + ': ' : '') + FAIL_TEXT[f.k];
@@ -98,7 +98,12 @@ export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units,
       const steerRate = Math.min(7.5, 1.5 + r.v * 0.22) * Math.min(1.25, s.grip + 0.1);
       r.lat += (steer * steerRate + drift) * DT;
       // braking when off the gas, plus grass drag
-      r.resist = !r.gas && r.v > 1 ? 0.5 * s.kg * G : 0;
+      if (isPlayer) {
+        // BRAKE pedal: hard stop (better tyres stop harder). Lifting off: engine braking only, stronger in low gears.
+        const engineBrake = (0.12 + 0.06 * (s.gears.length - 1 - r.gear)) * s.kg * G;
+        r.braking = !!r.brakeOn && r.v > 0.5;
+        r.resist = r.braking ? Math.min(1.15, 0.75 + s.grip * 0.3) * s.kg * G : !r.gas && r.v > 1 ? engineBrake : 0;
+      } else r.resist = !r.gas && r.v > 1 ? 0.5 * s.kg * G : 0;
       r.offroad = Math.abs(r.lat) > ROAD_HALF + 0.3;
       if (r.offroad) r.resist += 0.55 * s.kg * G;
       if (isPlayer && Math.abs(r.lat) > ROAD_HALF + 3.2) {
@@ -149,10 +154,14 @@ export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units,
             P.gas = inp.gas && !P.blown;
             if (P.blown) P.resist = (P.resist || 0) + 0.12 * P.spec.kg * G;
             if (inp.shift) { inp.shift = false; if (!P.stuck && shiftUp(P)) { Sfx.shift(); shifts++; } }
+            if (inp.down) { inp.down = false; if (road) { const d = shiftDown(P); if (d === true) { Sfx.shift(); shifts++; } else if (d === 'overrev') Sfx.error(); } }
+            P.brakeOn = road && inp.brake;
+            if (P.brakeOn) { P.gas = false; brakeTime += DT; }
             if (inp.nos) { inp.nos = false; if (fireNos(P)) { nosUsed = true; Sfx.nos(); if (quantum) { Sfx.warp(); warpFlash = 1; } } }
             if (autoShift && !P.stuck && P.shiftT <= 0 && P.gear < P.spec.gears.length - 1 && P.rpm >= P.spec.shiftRpm[P.gear] * 0.97) { if (shiftUp(P)) { Sfx.shift(); shifts++; } }
             if (P.spinning) spinTime += DT;
-            if (road) { autoDown(P); roadPhysics(P, (inp.right ? 1 : 0) - (inp.left ? 1 : 0), true); }
+            // you downshift yourself now; the box only drops a gear on its own to stop the motor bogging (or with Auto gearbox on)
+            if (road) { if (autoShift || P.rpm < P.spec.peak * 0.32) autoDown(P); roadPhysics(P, (inp.right ? 1 : 0) - (inp.left ? 1 : 0), true); }
           } else { P.gas = false; if (road) P.resist = 0.9 * P.spec.kg * G; }
           oppThink(raceT);
           step(P, DT, raceT, finish);
@@ -182,7 +191,7 @@ export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units,
           reported = true;
           onDone({
             won: !crashed && P.finishT <= O.finishT,
-            crashed, mode, failed, spinTime, shifts, nosUsed, oppFailed, oppCrashed, oppNos: O.nosLeft < O.spec.nosDur,
+            crashed, mode, failed, spinTime: spinTime + brakeTime * 0.15, shifts, nosUsed, oppFailed, oppCrashed, oppNos: O.nosLeft < O.spec.nosDur,
             pET: P.finishT, pTrap: P.trap, oET: O.finishT, oTrap: O.trap, limiterTime: P.limiterTime,
           });
         }
@@ -204,6 +213,8 @@ export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units,
       const set = (k) => { input.current[k] = down; setPressed((p) => ({ ...p, [k]: down })); e.preventDefault(); };
       if (e.code === 'ArrowUp' || e.code === 'Space') set('gas');
       if (road && (e.code === 'ArrowLeft' || e.code === 'KeyA')) set('left');
+      if (road && (e.code === 'ArrowDown' || e.code === 'KeyB')) set('brake');
+      if (down && road && (e.code === 'KeyX' || e.code === 'KeyZ')) input.current.down = true;
       if (road && (e.code === 'ArrowRight' || e.code === 'KeyD')) set('right');
       if (down && ((!road && e.code === 'ArrowRight') || e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyS')) input.current.shift = true;
       if (down && e.code === 'KeyN') input.current.nos = true;
@@ -217,7 +228,7 @@ export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const HOLD = ['gas', 'left', 'right'];
+  const HOLD = ['gas', 'left', 'right', 'brake'];
   const hold = (name, val) => (e) => {
     e.preventDefault();
     if (HOLD.includes(name)) input.current[name] = val;
@@ -251,10 +262,12 @@ export default function Race({ car, rival, rivalCar, dist, mode = 'drag', units,
         </div>
       ) : road ? (
         <div className="race-controls road">
-          <button className={cls('gas', 'pad-gas g')} {...bind('gas')}>GAS<small>lift = brake</small></button>
+          <button className={cls('gas', 'pad-gas g')} {...bind('gas')}>GAS</button>
+          <button className={cls('brake', 'pad-brake b')} {...bind('brake')}>BRAKE</button>
           <button className={cls('left', 'pad-steer l')} {...bind('left')}>◀</button>
           <button className={cls('right', 'pad-steer r')} {...bind('right')}>▶</button>
-          <button className={cls('shift', 'pad-shift s')} {...bind('shift')}>{autoShift ? 'AUTO' : 'SHIFT'}</button>
+          <button className={cls('shift', 'pad-shift s')} {...bind('shift')}>{autoShift ? 'AUTO' : 'UP'}<small>shift</small></button>
+          <button className={cls('down', 'pad-shift d')} {...bind('down')}>DOWN<small>shift</small></button>
           <button className={cls('nos', 'pad-nos n')} disabled={!hasNos} {...bind('nos')}>N₂O</button>
         </div>
       ) : (
