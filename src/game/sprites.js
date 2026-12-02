@@ -121,7 +121,7 @@ const P = {
   falcon: { // XE Falcon ESP: big square-cut four-door sedan, upright glasshouse, charcoal lower, boot lip, alloys
     body: [[2, 29], [1, 18], [3, 15], [27, 14], [35, 7], [67, 7], [77, 14], [104, 15], [108, 16], [110, 20], [110, 29]],
     glass: [[[37, 13.5], [39, 8.5], [51, 8.5], [51, 13.5]], [[53, 13.5], [53, 8.5], [66, 8.5], [74, 14]]],
-    wheels: [21, 89], wheel: 'turbofan', bumper: 'black', lamp: 'rect', crease: 19, doors: [34, 52, 77], handle: 55, stockSpoiler: 'lip',
+    wheels: [21, 89], wheel: 'honeycomb', wheelGold: true, bumper: 'black', lamp: 'rect', crease: 19, doors: [34, 52, 77], handle: 55, stockSpoiler: 'lip',
     fx: [{ t: 'twotone', y: 23, col: [56, 58, 68] }, { t: 'rub', y: 22, h: 1 }, { t: 'dam' }],
   },
   camaro: { // long low nose, huge sloped hatch glass, ground effects, 5-spokes
@@ -207,6 +207,13 @@ function drawWheel(px, cx, cy, style, dark, gold) {
         case 'fuchs': c = r > 4.6 ? hi : r < 1.4 ? lo : spokes(5, 0.45) ? hi : [28, 28, 36]; break;
         case 'star5': c = r > 4.6 ? base : r < 1.5 ? lo : spokes(5, 0.6) ? base : [26, 26, 34]; break;
         case 'deepdish': c = r > 3.6 ? (r > 4.6 ? CHROME_L : CHROME) : r < 1.4 ? CHROME_D : spokes(8, 0.5) ? CHROME : [40, 40, 52]; break;
+        // honeycomb alloy: staggered rows of small dark cells inside a solid lip
+        case 'honeycomb': { // staggered hex cells: every other row shifted half a cell
+          const row = y + 40, colx = x + 40;
+          const cell = row % 2 === 0 && (Math.floor(row / 2) % 2 === 0 ? colx % 4 === 0 : colx % 4 === 2);
+          const wall = row % 2 === 1 && colx % 2 === 1;
+          c = r > 4.5 ? hi : r < 1.3 ? lo : cell ? [44, 32, 8] : wall ? lo : base; break;
+        }
         case 'race': c = r > 4.6 ? [30, 30, 40] : r < 1.6 ? [255, 47, 208] : spokes(5, 0.75) ? [236, 236, 244] : [20, 20, 28]; break;
         default: c = base;
       }
@@ -357,7 +364,7 @@ export function sideSprite(car) {
       const inArch = trap ? (y >= -8 && Math.abs(x) <= 8.5 - Math.max(0, -y - 4) * 0.6) : x * x + y * y <= 8.8 * 8.8;
       if (inArch && px.tag(cx + x, cy + y) === 1) px.set(cx + x, cy + y, ARCH, 5);
     }
-    drawWheel(px, cx, cy, wheelStyle, d.wheelDark && !look(car, 'wheels'), wheelStyle === 'snowflake' && !look(car, 'wheels'));
+    drawWheel(px, cx, cy, wheelStyle, d.wheelDark && !look(car, 'wheels'), (wheelStyle === 'snowflake' || d.wheelGold) && !look(car, 'wheels'));
     if ((car.parts?.tires || 0) >= 3) for (let i = 0; i < 12; i++) { const ang = (i / 12) * Math.PI * 2; if (Math.sin(ang) < -0.3) px.set(cx + Math.cos(ang) * 6, cy + Math.sin(ang) * 6, [230, 230, 240], 3); }
   }
 

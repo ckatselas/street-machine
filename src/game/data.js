@@ -67,7 +67,7 @@ export const MODELS = {
   falcon: {
     name: 'Falcon XE ESP 5.8', make: 'Ford', year: 1982, price: 8800,
     hp: 200, peak: 4400, redline: 5000, kg: 1400, gears: [2.46, 1.78, 1.27, 1.0], final: 3.23, drive: 'RWD', cda: 0.82, cyl: 8,
-    side: 'sedan', rear: { w: 44, lights: 'fluted', spoiler: 'lip' }, color: 'espgrey',
+    side: 'sedan', rear: { w: 44, lights: 'fluted', spoiler: 'lip' }, color: 'gunmetal',
     blurb: 'European Sports Pack, 351 Cleveland V8, four on the floor. Australia\'s last V8 Falcon for nearly a decade, and only a few hundred were built.',
   },
   camaro: {
@@ -136,6 +136,8 @@ export const COLORS = {
   // pearlescent white: shimmers pink → cyan across the body
   pearl: { body: '#f3eef6', dark: '#b7aec8', lite: '#ffffff', pearl: true },
   vermilion: { body: '#e8471c', dark: '#8f230a', lite: '#ff9466', accent: '#14141c' },
+  // XE ESP factory look: gunmetal with a yellow pinstripe
+  gunmetal: { body: '#4c515b', dark: '#2c2f36', lite: '#858b97', accent: '#f2c230' },
   espgrey: { body: '#9aa0aa', dark: '#5e636e', lite: '#d6dbe3' },
   burntorange: { body: '#c8561e', dark: '#7e300c', lite: '#f0965e' },
   // paint shop options
@@ -291,7 +293,7 @@ export const RIVALS = [
     lines: ['Brap brap brap! That\'s rotary for "you lose".', 'Radical. Totally radical. Let\'s go.'] },
   { id: 'duke', name: 'Big Earl Duke', tier: 2, model: 'transam', parts: { exhaust: 1, wheels: 1 }, skill: 0.55, bank: 3500, color: 'blackgold',
     lines: ['Gold birds don\'t lose to tin cans, son.', 'This bird eats imports for breakfast.'] },
-  { id: 'condor', name: 'Condor', tier: 3, model: 'falcon', parts: { engine: 2, exhaust: 2, tires: 2, trans: 1, suspension: 3 }, skill: 0.8, bank: 8000, color: 'burntorange',
+  { id: 'condor', name: 'Condor', tier: 3, model: 'falcon', parts: { engine: 2, exhaust: 2, tires: 2, trans: 1, suspension: 3 }, skill: 0.8, bank: 8000, color: 'gunmetal',
     lines: ['Last of the Aussie V8s, mate. Built on a Tuesday, still hungry.', 'Reckon you just got Condored.'] },
   { id: 'roxanne', name: 'Roxanne Redline', tier: 3, model: 'camaro', parts: { engine: 1, induction: 1, exhaust: 1, tires: 2, kit: 2, suspension: 1 }, skill: 0.7, bank: 5000, color: 'teal',
     lines: ['My hair is bigger than your horsepower.', 'Hope you brought cab fare home.'] },
