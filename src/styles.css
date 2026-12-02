@@ -333,3 +333,22 @@ h2.sub small.fine { font-size: 6px; }
 .oddsbox b { font-size: 9px; color: var(--yellow); }
 .oddsbox b.odds { font-size: 14px; color: var(--green); }
 .fine.build { opacity: 0.6; margin: 0; }
+
+/* compact challenge screen */
+.scene-vs { position: absolute; left: 6px; right: 6px; top: 6px; display: flex; justify-content: space-between; font-size: 8px; pointer-events: none; }
+.scene-vs span { background: rgba(10,0,22,0.8); padding: 4px 6px; border: 1px solid currentColor; }
+.scene-vs .cy { color: var(--cyan); } .scene-vs .pk { color: var(--pink); }
+.quote.tight { margin: -6px 0 0; font-size: 8px; }
+.seg.compact button { padding: 10px 4px; font-size: 8px; min-height: 40px; }
+.oddsline { display: flex; justify-content: space-between; align-items: center; gap: 6px; background: var(--panel); border: 2px solid #3a1a6a; padding: 8px 10px; font-size: 7px; color: var(--violet); box-shadow: 3px 3px 0 #000; }
+.oddsline b.odds { font-size: 13px; color: var(--green); margin-left: 4px; }
+.oddsline .good { color: var(--green); } .oddsline .badtxt { color: var(--orange); }
+.seg.stakes { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.seg.stakes button { min-width: 0; padding: 9px 4px; font-size: 8px; min-height: 38px; }
+.notes { display: flex; flex-direction: column; gap: 4px; text-align: center; }
+.notes p { margin: 0; font-size: 7px; line-height: 1.6; color: var(--violet); }
+.notes p.warn { color: var(--orange); font-size: 7px; } .notes p.bad { color: var(--red); }
+.notes b.good { color: var(--green); } .notes b.badtxt { color: var(--red); }
+.go-row { display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; }
+.go-row .btn { padding: 14px 6px; }
+.go-row .btn.big { font-size: 13px; }

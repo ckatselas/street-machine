@@ -622,42 +622,50 @@ export default function App() {
     const po = playerOdds(g, car, r, challenge.mode === 'road' ? QUARTER : challenge.dist, challenge.mode || 'drag');
     if (challenge.odds !== po.odds) setTimeout(() => setChallenge((c) => (c && c.odds !== po.odds ? { ...c, odds: po.odds } : c)), 0);
     const profit = Math.round(challenge.stake * (po.odds - 1) * (challenge.mode === 'road' ? 2 : 1));
-    const scene = <SceneView scene="startline" data={{ car, rival: rivalCar(r, g) }} />;
+    const rc = rivalCar(r, g);
+    const road = challenge.mode === 'road';
+    const first = r.name.split(' ')[0];
+    const scene = (
+      <SceneView scene="startline" data={{ car, rival: rc }}>
+        <div className="scene-vs">
+          <span className="cy">YOU{road ? '' : ` ${carET(car, challenge.dist).et.toFixed(2)}s`}</span>
+          <span className="pk">{first.toUpperCase()}{road ? '' : ` ${carET(rc, challenge.dist).et.toFixed(2)}s`}</span>
+        </div>
+      </SceneView>
+    );
+    const rRisks = rivalRisks(g, r);
     return wrap('THE CHALLENGE', <>
-      <div className="versus">
-        <div><CarPic car={car} /><small>YOU{challenge.mode === 'road' ? '' : ` · ${carET(car, challenge.dist).et.toFixed(2)}s`}</small></div>
-        <div className="vs">VS</div>
-        <div><CarPic car={rivalCar(r, g)} /><small>{r.name.split(' ')[0]}{challenge.mode === 'road' ? '' : ` · ${carET(rivalCar(r, g), challenge.dist).et.toFixed(2)}s`}</small></div>
+      <p className="quote tight">“{r.boss ? r.lines[1] : r.lines[0]}”</p>
+      <div className="seg compact">
+        {!r.roadOnly && <button className={!road && challenge.dist === QUARTER ? 'on' : ''} onClick={() => set({ dist: QUARTER, mode: 'drag' })}>¼ MILE</button>}
+        {!r.roadOnly && <button className={!road && challenge.dist === HALF ? 'on' : ''} onClick={() => set({ dist: HALF, mode: 'drag' })}>½ MILE</button>}
+        <button className={'road' + (road ? ' on' : '')} onClick={() => set({ mode: 'road' })}>ROAD RACE</button>
       </div>
-      <p className="quote">“{r.boss ? r.lines[1] : r.lines[0]}”</p>
-      {refused && <p className="warn">{r.name.split(' ')[0]} eyes your car and shakes their head: “{refusalLine(r)}”</p>}
-      {nervous && challenge.pinks && <p className="fine center">{r.name.split(' ')[0]} looks nervous about your car, but agrees to race for pinks.</p>}
-      <h2 className="sub">RACE TYPE</h2>
-      <div className="seg">
-        {!r.roadOnly && <button className={challenge.mode !== 'road' && challenge.dist === QUARTER ? 'on' : ''} onClick={() => set({ dist: QUARTER, mode: 'drag' })}>¼ MILE</button>}
-        {!r.roadOnly && <button className={challenge.mode !== 'road' && challenge.dist === HALF ? 'on' : ''} onClick={() => set({ dist: HALF, mode: 'drag' })}>½ MILE</button>}
-        <button className={'road' + (challenge.mode === 'road' ? ' on' : '')} onClick={() => set({ mode: 'road' })}>ROAD RACE</button>
+      <div className="oddsline">
+        <span>ODDS <b className="odds">{po.odds.toFixed(2)}</b></span>
+        <span>~{Math.round(po.p * 100)}% to win</span>
+        <span className={po.p >= 0.5 ? 'good' : 'badtxt'}>{po.p >= 0.65 ? 'EASY MONEY' : po.p >= 0.5 ? 'SLIGHT EDGE' : po.p >= 0.3 ? 'LONG SHOT' : 'BIG UPSET'}</span>
       </div>
-      {r.roadOnly && <p className="fine center">{r.name} doesn't do straight lines. Road races only.</p>}
-      {challenge.mode === 'road' && <p className="warn">Road race: 1.5 miles of bends. Winnings are <b>DOUBLED</b>. Hit the barrier and you lose the bet and wreck the car — and the cops patrol these roads.</p>}
-      <div className="oddsbox">
-        <div><span>YOUR ODDS</span><b className="odds">{po.odds.toFixed(2)}</b></div>
-        <div><span>WIN CHANCE</span><b>~{Math.round(po.p * 100)}%</b></div>
-        <div><span>{po.p >= 0.5 ? 'FAVOURITE' : 'UNDERDOG'}</span><b>{po.p >= 0.65 ? 'Easy money' : po.p >= 0.5 ? 'Slight edge' : po.p >= 0.3 ? 'Long shot' : 'Big upset'}</b></div>
-      </div>
-      <h2 className="sub">STAKES</h2>
-      <div className="seg wrap">
+      <div className="seg stakes">
         {!r.boss && bets.map((b) => <button key={b} className={!challenge.pinks && challenge.stake === b ? 'on' : ''} onClick={() => set({ stake: b, pinks: false })}>{money(b)}</button>)}
-        <button className={'pinks' + (challenge.pinks && !refused ? ' on' : '') + (refused ? ' refused' : '')} disabled={refused} onClick={() => set({ pinks: true })}>{refused ? 'PINKS REFUSED' : 'PINK SLIPS'}</button>
+        <button className={'pinks' + (challenge.pinks && !refused ? ' on' : '') + (refused ? ' refused' : '')} disabled={refused} onClick={() => set({ pinks: true })}>{refused ? 'PINKS REFUSED' : 'PINKS'}</button>
       </div>
-      {!r.boss && !bets.length && !challenge.pinks && <p className="bad center">You can't cover the minimum bet. Pinks only.</p>}
-      {!challenge.pinks && challenge.stake > 0 && <p className="center">Win pays <b className="hl">+{money(profit)}</b>{challenge.mode === 'road' ? ' (road race: doubled)' : ''} · lose and you're out {money(challenge.stake)}</p>}
-      {challenge.pinks && <p className="warn">Winner takes the loser's car — with every part and mod on it. You're putting up your {MODELS[car.model].name}.</p>}
-      {broken.length > 0 && <p className="bad center">Your {broken.map((k) => LABEL[k].toLowerCase()).join(' and ')} {broken.length > 1 ? 'are' : 'is'} wrecked. Fix it in the garage before you race.</p>}
-      {rivalRisks(g, r).length > 0 && <p className="fine center">Word is {r.name.split(' ')[0]}'s car is tired: {rivalRisks(g, r).map(([k, c]) => `${LABEL[k]} ${Math.round(c * 100)}%`).join(' · ')} chance to let go.</p>}
-      {risks.length > 0 && !broken.length && <p className="warn">⚠ Worn parts could fail mid-race: {risks.map(([k, c]) => `${LABEL[k]} ${Math.round(c * 100)}%`).join(' · ')}</p>}
-      <button className="btn big go" disabled={!canRace} onClick={() => { Audio.unlock(); Sfx.click(); setScreen('race'); }}>LET'S RACE</button>
-      <button className="btn alt" onClick={() => go('diner')}>CHICKEN OUT</button>
+      <div className="notes">
+        {!challenge.pinks && challenge.stake > 0 && <p>Win <b className="good">+{money(profit)}</b>{road ? ' (×2 road)' : ''} · lose <b className="badtxt">−{money(challenge.stake)}</b></p>}
+        {challenge.pinks && <p className="warn">Pinks: winner takes the loser's car and every part on it.</p>}
+        {!r.boss && !bets.length && !challenge.pinks && <p className="bad">You can't cover the minimum bet. Pinks only.</p>}
+        {refused && <p className="warn">{first}: “{refusalLine(r)}”</p>}
+        {nervous && challenge.pinks && <p>{first} looks nervous, but agrees to pinks.</p>}
+        {r.roadOnly && <p>{first} doesn't do straight lines. Road races only.</p>}
+        {road && <p className="warn">Road: 1.5 mi of bends · crash = lose the bet and wreck the car.</p>}
+        {broken.length > 0 && <p className="bad">Your {broken.map((k) => LABEL[k].toLowerCase()).join(' and ')} {broken.length > 1 ? 'are' : 'is'} wrecked. Fix it in the garage first.</p>}
+        {risks.length > 0 && !broken.length && <p className="warn">Your worn parts: {risks.map(([k, c]) => `${LABEL[k]} ${Math.round(c * 100)}%`).join(' · ')} fail risk</p>}
+        {rRisks.length > 0 && <p>Word is {first}'s car is tired: {rRisks.map(([k, c]) => `${LABEL[k]} ${Math.round(c * 100)}%`).join(' · ')}</p>}
+      </div>
+      <div className="go-row">
+        <button className="btn alt" onClick={() => go('diner')}>CHICKEN OUT</button>
+        <button className="btn big go" disabled={!canRace} onClick={() => { Audio.unlock(); Sfx.click(); setScreen('race'); }}>LET'S RACE</button>
+      </div>
     </>, scene);
   }
 
