@@ -4,6 +4,8 @@
 //  so call Audio.unlock() from a tap handler.
 // ─────────────────────────────────────────────────────────────
 
+import { onAudioGesture, playThroughSilentSwitch, setSoundWanted } from './silentSwitch.js';
+
 let ctx = null, master = null, musicBus = null, sfxBus = null, noiseBuf = null;
 let settings = { sound: true, music: true };
 
@@ -11,7 +13,6 @@ function init() {
   if (ctx) return;
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
-  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* iOS 17+ only */ }
   ctx = new AC();
   master = ctx.createGain(); master.gain.value = 0.8; master.connect(ctx.destination);
   musicBus = ctx.createGain(); musicBus.gain.value = settings.music ? 0.32 : 0; musicBus.connect(master);
@@ -208,6 +209,7 @@ function kick(t) {
 
 export const Audio = {
   unlock() {
+    playThroughSilentSwitch();
     init();
     if (ctx && ctx.state !== 'running') ctx.resume();
     // iOS: play a silent buffer inside the gesture
@@ -216,11 +218,14 @@ export const Audio = {
   ready: () => !!ctx,
   setSettings(s) {
     settings = { ...settings, ...s };
+    setSoundWanted(settings.sound || settings.music);
     if (!ctx) return;
     musicBus.gain.setTargetAtTime(settings.music ? 0.32 : 0, ctx.currentTime, 0.05);
     sfxBus.gain.setTargetAtTime(settings.sound ? 0.9 : 0, ctx.currentTime, 0.05);
   },
 };
+
+onAudioGesture(() => Audio.unlock());
 
 // resume after the app returns from background on iOS
 if (typeof document !== 'undefined') {
